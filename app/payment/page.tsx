@@ -73,12 +73,12 @@ export default function PaymentPage() {
           zip: "560001",
         }
         const defaultOD: PolicyDetails = {
-          insurer: "SecureInsure",
+          insurer: "ICICI Lombard",
           expiryDate: "2026-03-31",
           policyNumber: "OD-1234-5678",
         }
         const defaultTP: PolicyDetails = {
-          insurer: "SecureInsure",
+          insurer: "ICICI Lombard",
           expiryDate: "2026-03-31",
           policyNumber: "TP-8765-4321",
         }
@@ -207,7 +207,7 @@ export default function PaymentPage() {
                   />
                 </div>
                 <div>
-                  <div className="font-bold text-lg">{(data as any).plan?.insurer || "SecureInsure"}</div>
+                  <div className="font-bold text-lg">{(data as any).plan?.insurer || "ICICI Lombard"}</div>
                   <div className="text-sm text-muted-foreground space-y-0.5 mt-1">
                     <div>IDV: <span className="font-semibold">₹{Number((data as any).plan?.idv || 0).toLocaleString()}</span></div>
                     <div className="flex gap-3">
@@ -586,12 +586,12 @@ export default function PaymentPage() {
             </div>
           </div>
           <div className="flex items-center gap-3 w-full md:w-auto">
-            <Button variant="outline" className="w-full md:w-auto" onClick={() => router.back()}>
+            <Button variant="outline" className="w-full md:w-auto h-11" onClick={() => router.back()}>
               ← Back
             </Button>
             <Button 
               size="lg"
-              className="w-full md:w-auto shadow-glow font-bold text-base px-8" 
+              className="w-full md:w-auto h-11 shadow-glow font-bold text-base px-8" 
               onClick={() => setShowRazorpay(true)}
             >
               Pay Now →

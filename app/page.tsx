@@ -79,9 +79,9 @@ export default function Page() {
               <div className="relative group">
                 <div className="absolute -inset-4 bg-gradient-to-r from-primary to-accent rounded-2xl blur-xl opacity-25 group-hover:opacity-40 transition-opacity" />
                 <img
-                  src="/vehicle-insurance-illustration-with-shield.jpg"
+                  src="/hero-illustration-modern.svg"
                   alt="Illustration of a car protected by an insurance shield"
-                  className="relative w-full h-auto rounded-2xl border-2 border-border/50 shadow-2xl"
+                  className="relative w-full h-auto"
                 />
               </div>
             </div>

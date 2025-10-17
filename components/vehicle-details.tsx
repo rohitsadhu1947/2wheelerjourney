@@ -110,38 +110,30 @@ export function VehicleDetails({ vehicle: initial }: { vehicle: Vehicle }) {
             </div>
           </CardHeader>
           <CardContent className="grid gap-3">
-            {editReg ? (
-              <>
-                <EditableRow
-                  label="Registration Number"
-                  value={vehicle.regNumber}
-                  editing={editReg}
-                  onChange={(v) => setVehicle((s) => ({ ...s, regNumber: v.toUpperCase() }))}
-                />
-                <EditableRow
-                  label="Registration Date"
-                  value={vehicle.regDate}
-                  editing={editReg}
-                  onChange={(v) => setVehicle((s) => ({ ...s, regDate: v }))}
-                />
-                <EditableRow
-                  label="RTO Location"
-                  value={vehicle.rto}
-                  editing={editReg}
-                  onChange={(v) => setVehicle((s) => ({ ...s, rto: v }))}
-                />
-                <EditableRow
-                  label="Owner Name"
-                  value={vehicle.owner}
-                  editing={editReg}
-                  onChange={(v) => setVehicle((s) => ({ ...s, owner: v }))}
-                />
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Details can be added or edited after clicking Edit. Full information will be shown on the Payment page.
-              </p>
-            )}
+            <EditableRow
+              label="Registration Number"
+              value={vehicle.regNumber}
+              editing={editReg}
+              onChange={(v) => setVehicle((s) => ({ ...s, regNumber: v.toUpperCase() }))}
+            />
+            <EditableRow
+              label="Registration Date"
+              value={vehicle.regDate}
+              editing={editReg}
+              onChange={(v) => setVehicle((s) => ({ ...s, regDate: v }))}
+            />
+            <EditableRow
+              label="RTO Location"
+              value={vehicle.rto}
+              editing={editReg}
+              onChange={(v) => setVehicle((s) => ({ ...s, rto: v }))}
+            />
+            <EditableRow
+              label="Owner Name"
+              value={vehicle.owner}
+              editing={editReg}
+              onChange={(v) => setVehicle((s) => ({ ...s, owner: v }))}
+            />
           </CardContent>
         </Card>
 
@@ -165,50 +157,42 @@ export function VehicleDetails({ vehicle: initial }: { vehicle: Vehicle }) {
             )}
           </CardHeader>
           <CardContent className="grid gap-3">
-            {editSpec ? (
-              <>
-                <EditableRow
-                  label="Make"
-                  value={vehicle.make}
-                  editing={editSpec}
-                  onChange={(v) => setVehicle((s) => ({ ...s, make: v }))}
-                />
-                <EditableRow
-                  label="Model"
-                  value={vehicle.model}
-                  editing={editSpec}
-                  onChange={(v) => setVehicle((s) => ({ ...s, model: v }))}
-                />
-                <EditableRow
-                  label="Variant"
-                  value={vehicle.variant}
-                  editing={editSpec}
-                  onChange={(v) => setVehicle((s) => ({ ...s, variant: v }))}
-                />
-                <EditableRow
-                  label="Fuel Type"
-                  value={vehicle.fuel}
-                  editing={editSpec}
-                  onChange={(v) => setVehicle((s) => ({ ...s, fuel: v }))}
-                />
-                <EditableRow
-                  label="CC"
-                  value={vehicle.cc}
-                  editing={editSpec}
-                  onChange={(v) => setVehicle((s) => ({ ...s, cc: v }))}
-                />
-                <EditableRow
-                  label="Manufacturing Year"
-                  value={vehicle.year}
-                  editing={editSpec}
-                  onChange={(v) => setVehicle((s) => ({ ...s, year: v }))}
-                />
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Specifications are captured from registration and will be shown on the Payment page. Use Edit to update.
-              </p>
-            )}
+            <EditableRow
+              label="Make"
+              value={vehicle.make}
+              editing={editSpec}
+              onChange={(v) => setVehicle((s) => ({ ...s, make: v }))}
+            />
+            <EditableRow
+              label="Model"
+              value={vehicle.model}
+              editing={editSpec}
+              onChange={(v) => setVehicle((s) => ({ ...s, model: v }))}
+            />
+            <EditableRow
+              label="Variant"
+              value={vehicle.variant}
+              editing={editSpec}
+              onChange={(v) => setVehicle((s) => ({ ...s, variant: v }))}
+            />
+            <EditableRow
+              label="Fuel Type"
+              value={vehicle.fuel}
+              editing={editSpec}
+              onChange={(v) => setVehicle((s) => ({ ...s, fuel: v }))}
+            />
+            <EditableRow
+              label="CC"
+              value={vehicle.cc}
+              editing={editSpec}
+              onChange={(v) => setVehicle((s) => ({ ...s, cc: v }))}
+            />
+            <EditableRow
+              label="Manufacturing Year"
+              value={vehicle.year}
+              editing={editSpec}
+              onChange={(v) => setVehicle((s) => ({ ...s, year: v }))}
+            />
           </CardContent>
         </Card>
 
@@ -217,10 +201,25 @@ export function VehicleDetails({ vehicle: initial }: { vehicle: Vehicle }) {
           <CardHeader>
             <CardTitle className="text-xl">Insurance History</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-2">
-            <p className="text-sm text-muted-foreground">
-              Insurance history will be displayed on the Payment page. Use View quotes to proceed.
-            </p>
+          <CardContent className="grid gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
+              <div className="text-sm text-muted-foreground">Current Insurer</div>
+              <div className="sm:col-span-2 font-medium">{vehicle.insurer || "Not Available"}</div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
+              <div className="text-sm text-muted-foreground">Expiry Date</div>
+              <div className="sm:col-span-2 font-medium">
+                {vehicle.expiry ? new Date(vehicle.expiry).toLocaleDateString("en-IN", {
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                }) : "Not Available"}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
+              <div className="text-sm text-muted-foreground">Status</div>
+              <div className="sm:col-span-2">{statusBadge}</div>
+            </div>
           </CardContent>
         </Card>
 

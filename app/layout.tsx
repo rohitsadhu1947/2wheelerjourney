@@ -2,6 +2,9 @@ import type { Metadata } from 'next'
 import { GeistSans } from 'geist/font/sans'
 import { GeistMono } from 'geist/font/mono'
 import { Analytics } from '@vercel/analytics/next'
+import { ThemeConfigProvider } from '@/components/theme-config-provider'
+import { ThemeCustomizer } from '@/components/theme-customizer'
+import { ThemeScript } from '@/components/theme-script'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -17,9 +20,15 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="scroll-smooth">
+      <head>
+        <ThemeScript />
+      </head>
       <body className={`font-sans ${GeistSans.variable} ${GeistMono.variable} antialiased`} suppressHydrationWarning>
-        {children}
-        <Analytics />
+        <ThemeConfigProvider>
+          {children}
+          <ThemeCustomizer />
+          <Analytics />
+        </ThemeConfigProvider>
       </body>
     </html>
   )

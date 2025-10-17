@@ -1,0 +1,204 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 700" fill="none">
+  <!-- Background gradient blobs with depth -->
+  <defs>
+    <!-- Gradients -->
+    <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#0ea5e9;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#06b6d4;stop-opacity:1" />
+    </linearGradient>
+    
+    <linearGradient id="grad2" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#8b5cf6;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#3b82f6;stop-opacity:1" />
+    </linearGradient>
+    
+    <linearGradient id="grad3" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" style="stop-color:#3b82f6;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#0ea5e9;stop-opacity:1" />
+    </linearGradient>
+    
+    <linearGradient id="carGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#0ea5e9;stop-opacity:0.95" />
+      <stop offset="30%" style="stop-color:#06b6d4;stop-opacity:0.9" />
+      <stop offset="100%" style="stop-color:#0891b2;stop-opacity:0.95" />
+    </linearGradient>
+    
+    <linearGradient id="windowGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#bae6fd;stop-opacity:0.6" />
+      <stop offset="100%" style="stop-color:#e0f2fe;stop-opacity:0.3" />
+    </linearGradient>
+    
+    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#0ea5e9;stop-opacity:1" />
+      <stop offset="50%" style="stop-color:#06b6d4;stop-opacity:0.95" />
+      <stop offset="100%" style="stop-color:#0ea5e9;stop-opacity:1" />
+    </linearGradient>
+    
+    <radialGradient id="shieldGlow">
+      <stop offset="0%" style="stop-color:#0ea5e9;stop-opacity:0.6" />
+      <stop offset="50%" style="stop-color:#06b6d4;stop-opacity:0.3" />
+      <stop offset="100%" style="stop-color:#06b6d4;stop-opacity:0" />
+    </radialGradient>
+    
+    <linearGradient id="roadGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#71717a;stop-opacity:0.2" />
+      <stop offset="50%" style="stop-color:#3f3f46;stop-opacity:0.3" />
+      <stop offset="100%" style="stop-color:#71717a;stop-opacity:0.2" />
+    </linearGradient>
+    
+    <!-- Filters -->
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="8"/>
+      <feOffset dx="0" dy="4" result="offsetblur"/>
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.3"/>
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="4" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background decorative elements -->
+  <ellipse cx="150" cy="120" rx="180" ry="150" fill="url(#grad1)" opacity="0.05"/>
+  <ellipse cx="750" cy="580" rx="200" ry="170" fill="url(#grad2)" opacity="0.06"/>
+  <ellipse cx="450" cy="350" rx="280" ry="220" fill="url(#grad3)" opacity="0.04"/>
+  
+  <!-- Decorative circles -->
+  <circle cx="80" cy="80" r="4" fill="#0ea5e9" opacity="0.3"/>
+  <circle cx="820" cy="120" r="3" fill="#06b6d4" opacity="0.4"/>
+  <circle cx="150" cy="600" r="5" fill="#3b82f6" opacity="0.3"/>
+  <circle cx="800" cy="550" r="4" fill="#8b5cf6" opacity="0.35"/>
+  
+  <!-- Road/Ground -->
+  <rect x="0" y="520" width="900" height="180" fill="url(#roadGrad)" opacity="0.15" rx="8"/>
+  <rect x="0" y="540" width="900" height="2" fill="#3f3f46" opacity="0.2"/>
+  <rect x="0" y="550" width="900" height="1" fill="#71717a" opacity="0.15"/>
+  
+  <!-- Main Car -->
+  <g id="car" transform="translate(300, 320)" filter="url(#shadow)">
+    <!-- Car shadow on ground -->
+    <ellipse cx="150" cy="165" rx="140" ry="15" fill="#000" opacity="0.15"/>
+    
+    <!-- Wheels -->
+    <g id="wheels">
+      <!-- Back wheel -->
+      <circle cx="60" cy="140" r="32" fill="#27272a" opacity="0.9"/>
+      <circle cx="60" cy="140" r="20" fill="#52525b"/>
+      <circle cx="60" cy="140" r="12" fill="#71717a"/>
+      <circle cx="54" cy="134" r="4" fill="#a1a1aa" opacity="0.6"/>
+      
+      <!-- Front wheel -->
+      <circle cx="240" cy="140" r="32" fill="#27272a" opacity="0.9"/>
+      <circle cx="240" cy="140" r="20" fill="#52525b"/>
+      <circle cx="240" cy="140" r="12" fill="#71717a"/>
+      <circle cx="234" cy="134" r="4" fill="#a1a1aa" opacity="0.6"/>
+    </g>
+    
+    <!-- Car body lower -->
+    <path d="M 30 140 L 20 120 Q 20 100 40 100 L 260 100 Q 280 100 280 120 L 270 140 Z" 
+          fill="url(#carGrad)" stroke="#0891b2" stroke-width="2"/>
+    
+    <!-- Car body upper (cabin) -->
+    <path d="M 70 100 L 80 60 Q 85 50 95 50 L 205 50 Q 215 50 220 60 L 230 100 Z" 
+          fill="url(#carGrad)" stroke="#0891b2" stroke-width="2"/>
+    
+    <!-- Windows -->
+    <path d="M 85 95 L 92 65 Q 95 58 100 58 L 140 58 Q 143 58 145 65 L 148 95 Z" 
+          fill="url(#windowGrad)" stroke="#7dd3fc" stroke-width="1" opacity="0.9"/>
+    <path d="M 152 95 L 155 65 Q 157 58 162 58 L 200 58 Q 205 58 208 65 L 215 95 Z" 
+          fill="url(#windowGrad)" stroke="#7dd3fc" stroke-width="1" opacity="0.9"/>
+    
+    <!-- Car details -->
+    <ellipse cx="270" cy="115" rx="8" ry="6" fill="#fbbf24" opacity="0.9"/>
+    <ellipse cx="30" cy="115" rx="8" ry="6" fill="#ef4444" opacity="0.8"/>
+    
+    <!-- Door line -->
+    <line x1="150" y1="100" x2="150" y2="130" stroke="#0891b2" stroke-width="1.5" opacity="0.5"/>
+    
+    <!-- Side mirror -->
+    <ellipse cx="75" cy="80" rx="6" ry="8" fill="url(#carGrad)" stroke="#0891b2" stroke-width="1"/>
+    <line x1="80" y1="82" x2="88" y2="86" stroke="#0891b2" stroke-width="2"/>
+  </g>
+  
+  <!-- Shield with glow effect -->
+  <g id="shield-protection" transform="translate(580, 240)" filter="url(#glow)">
+    <!-- Glow background -->
+    <ellipse cx="80" cy="90" rx="100" ry="100" fill="url(#shieldGlow)"/>
+    
+    <!-- Main shield -->
+    <path d="M 80 30 L 130 50 L 130 90 Q 130 120 80 150 Q 30 120 30 90 L 30 50 Z" 
+          fill="url(#shieldGrad)" 
+          stroke="#0ea5e9" 
+          stroke-width="3"
+          opacity="0.95"/>
+    
+    <!-- Shield inner highlight -->
+    <path d="M 80 40 L 120 55 L 120 90 Q 120 115 80 140 Q 40 115 40 90 L 40 55 Z" 
+          fill="none" 
+          stroke="#bae6fd" 
+          stroke-width="2"
+          opacity="0.4"/>
+    
+    <!-- Checkmark -->
+    <path d="M 60 85 L 75 100 L 105 65" 
+          fill="none" 
+          stroke="white" 
+          stroke-width="6"
+          stroke-linecap="round"
+          stroke-linejoin="round"/>
+  </g>
+  
+  <!-- Floating icons/badges around shield -->
+  <g id="badges" opacity="0.8">
+    <!-- Insurance badge -->
+    <g transform="translate(520, 180)">
+      <circle cx="0" cy="0" r="18" fill="#10b981" opacity="0.2"/>
+      <circle cx="0" cy="0" r="14" fill="#10b981"/>
+      <text x="0" y="5" text-anchor="middle" fill="white" font-size="16" font-weight="bold">✓</text>
+    </g>
+    
+    <!-- Secure badge -->
+    <g transform="translate(720, 200)">
+      <circle cx="0" cy="0" r="18" fill="#3b82f6" opacity="0.2"/>
+      <circle cx="0" cy="0" r="14" fill="#3b82f6"/>
+      <rect x="-6" y="-8" width="12" height="10" rx="2" fill="none" stroke="white" stroke-width="2"/>
+      <rect x="-4" y="-10" width="8" height="4" rx="2" fill="none" stroke="white" stroke-width="1.5"/>
+    </g>
+    
+    <!-- Fast badge -->
+    <g transform="translate(650, 380)">
+      <circle cx="0" cy="0" r="18" fill="#f59e0b" opacity="0.2"/>
+      <circle cx="0" cy="0" r="14" fill="#f59e0b"/>
+      <path d="M-6,-6 L 6,0 L -6,6 L -2,0 Z" fill="white"/>
+    </g>
+  </g>
+  
+  <!-- Connection lines (subtle) -->
+  <line x1="580" y1="330" x2="520" y2="200" stroke="#0ea5e9" stroke-width="1.5" opacity="0.2" stroke-dasharray="4 4"/>
+  <line x1="660" y1="330" x2="720" y2="220" stroke="#06b6d4" stroke-width="1.5" opacity="0.2" stroke-dasharray="4 4"/>
+  <line x1="660" y1="330" x2="650" y2="395" stroke="#0ea5e9" stroke-width="1.5" opacity="0.2" stroke-dasharray="4 4"/>
+  
+  <!-- Sparkle effects -->
+  <g id="sparkles" opacity="0.6">
+    <circle cx="520" cy="280" r="2" fill="#0ea5e9">
+      <animate attributeName="opacity" values="0.3;1;0.3" dur="2s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="740" cy="320" r="2" fill="#06b6d4">
+      <animate attributeName="opacity" values="0.3;1;0.3" dur="2.5s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="620" cy="460" r="2" fill="#3b82f6">
+      <animate attributeName="opacity" values="0.3;1;0.3" dur="3s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+</svg>
+

@@ -4,6 +4,7 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  /* Default theme variables - can be overridden by ThemeConfigProvider */
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -42,56 +43,52 @@
   --color-warning: #f59e0b; /* Amber 500 */
   
   /* Modern Design Tokens */
-  --gradient-primary: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%);
-  --gradient-hero: linear-gradient(135deg, #0ea5e9 0%, #3b82f6 50%, #8b5cf6 100%);
   --gradient-subtle: linear-gradient(180deg, oklch(1 0 0) 0%, oklch(0.99 0 0) 100%);
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
   --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
   --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
   --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
-  --shadow-glow: 0 0 20px rgb(14 165 233 / 0.3);
   --blur-glass: blur(12px);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.145 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.145 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: #0ea5e9; /* Sky 500 */
-  --primary-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
+  /* Softer, eye-friendly dark mode with contemporary feel */
+  --background: oklch(0.18 0.01 240); /* Soft dark blue-gray */
+  --foreground: oklch(0.95 0.005 240); /* Soft white with slight warmth */
+  --card: oklch(0.20 0.01 240); /* Slightly lighter than background */
+  --card-foreground: oklch(0.95 0.005 240);
+  --popover: oklch(0.22 0.01 240);
+  --popover-foreground: oklch(0.95 0.005 240);
+  --primary: #0ea5e9; /* Sky 500 - keeps theme color */
+  --primary-foreground: oklch(0.98 0 0);
+  --secondary: oklch(0.28 0.01 240); /* Softer secondary */
+  --secondary-foreground: oklch(0.95 0.005 240);
+  --muted: oklch(0.26 0.01 240); /* Less harsh muted */
+  --muted-foreground: oklch(0.65 0.01 240); /* Softer muted text */
   --accent: #06b6d4; /* Cyan 500 */
-  --accent-foreground: oklch(0.145 0 0);
-  --destructive: #ef4444;
-  --destructive-foreground: white;
-  --border: oklch(0.269 0 0);
-  --input: oklch(0.269 0 0);
-  --ring: oklch(0.439 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.269 0 0);
-  --sidebar-ring: oklch(0.439 0 0);
+  --accent-foreground: oklch(0.98 0 0);
+  --destructive: #f87171; /* Softer red */
+  --destructive-foreground: oklch(0.98 0 0);
+  --border: oklch(0.30 0.01 240); /* Softer borders */
+  --input: oklch(0.25 0.01 240);
+  --ring: oklch(0.50 0.02 240);
+  --chart-1: oklch(0.55 0.20 264);
+  --chart-2: oklch(0.70 0.15 162);
+  --chart-3: oklch(0.75 0.16 70);
+  --chart-4: oklch(0.65 0.22 304);
+  --chart-5: oklch(0.68 0.20 16);
+  --sidebar: oklch(0.22 0.01 240);
+  --sidebar-foreground: oklch(0.95 0.005 240);
+  --sidebar-primary: oklch(0.55 0.20 264);
+  --sidebar-primary-foreground: oklch(0.98 0 0);
+  --sidebar-accent: oklch(0.28 0.01 240);
+  --sidebar-accent-foreground: oklch(0.95 0.005 240);
+  --sidebar-border: oklch(0.30 0.01 240);
+  --sidebar-ring: oklch(0.50 0.02 240);
   
-  /* Dark mode gradients */
-  --gradient-hero: linear-gradient(135deg, #0ea5e9 0%, #3b82f6 50%, #a855f7 100%);
-  --gradient-subtle: linear-gradient(180deg, oklch(0.145 0 0) 0%, oklch(0.155 0 0) 100%);
-  --shadow-glow: 0 0 30px rgb(14 165 233 / 0.5);
+  /* Dark mode gradients - softer */
+  --gradient-subtle: linear-gradient(180deg, oklch(0.18 0.01 240) 0%, oklch(0.20 0.01 240) 100%);
 }
 
 @theme inline {
@@ -167,14 +164,18 @@
   }
   
   .gradient-text {
-    background: var(--gradient-primary);
+    background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
   }
   
   .shadow-glow {
-    box-shadow: var(--shadow-glow);
+    box-shadow: 0 0 20px color-mix(in srgb, var(--primary) 30%, transparent);
+  }
+  
+  .dark .shadow-glow {
+    box-shadow: 0 0 30px color-mix(in srgb, var(--primary) 40%, transparent);
   }
   
   .animate-fade-in {

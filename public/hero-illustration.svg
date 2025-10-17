@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <!-- Background gradient blobs -->
+  <ellipse cx="200" cy="150" rx="150" ry="120" fill="url(#grad1)" opacity="0.08"/>
+  <ellipse cx="600" cy="450" rx="180" ry="140" fill="url(#grad2)" opacity="0.08"/>
+  <ellipse cx="400" cy="300" rx="250" ry="200" fill="url(#grad3)" opacity="0.05"/>
+  
+  <!-- Car Body -->
+  <g id="car">
+    <!-- Car shadow -->
+    <ellipse cx="400" cy="480" rx="180" ry="20" fill="#000" opacity="0.1"/>
+    
+    <!-- Main body -->
+    <path d="M250 380 L250 350 Q250 340 260 340 L320 340 L340 300 Q345 290 355 290 L445 290 Q455 290 460 300 L480 340 L540 340 Q550 340 550 350 L550 380 Z" fill="url(#carGrad)" stroke="#0ea5e9" stroke-width="3"/>
+    
+    <!-- Car top/roof -->
+    <path d="M320 340 L340 300 Q345 290 355 290 L445 290 Q455 290 460 300 L480 340 Z" fill="url(#roofGrad)" stroke="#0ea5e9" stroke-width="2"/>
+    
+    <!-- Windows -->
+    <path d="M330 330 L345 300 L410 300 L410 330 Z" fill="#e0f2fe" opacity="0.6" stroke="#0ea5e9" stroke-width="1.5"/>
+    <path d="M420 330 L420 300 L455 300 L470 330 Z" fill="#e0f2fe" opacity="0.6" stroke="#0ea5e9" stroke-width="1.5"/>
+    
+    <!-- Car details -->
+    <line x1="250" y1="380" x2="550" y2="380" stroke="#0ea5e9" stroke-width="2"/>
+    <rect x="260" y="345" width="40" height="30" rx="2" fill="#fef3c7" opacity="0.8"/>
+    <rect x="500" y="345" width="40" height="30" rx="2" fill="#fee2e2" opacity="0.8"/>
+    
+    <!-- Wheels -->
+    <circle cx="300" cy="400" r="35" fill="#1e293b" stroke="#0ea5e9" stroke-width="3"/>
+    <circle cx="300" cy="400" r="20" fill="#475569" stroke="#06b6d4" stroke-width="2"/>
+    <circle cx="500" cy="400" r="35" fill="#1e293b" stroke="#0ea5e9" stroke-width="3"/>
+    <circle cx="500" cy="400" r="20" fill="#475569" stroke="#06b6d4" stroke-width="2"/>
+  </g>
+  
+  <!-- Shield (Main Insurance Symbol) -->
+  <g id="shield">
+    <!-- Shield glow -->
+    <path d="M400 120 L480 150 L480 230 Q480 280 400 320 Q320 280 320 230 L320 150 Z" fill="url(#shieldGlow)" opacity="0.3"/>
+    
+    <!-- Main shield -->
+    <path d="M400 130 L470 155 L470 225 Q470 270 400 305 Q330 270 330 225 L330 155 Z" fill="url(#shieldGrad)" stroke="#0ea5e9" stroke-width="3"/>
+    
+    <!-- Shield inner design -->
+    <path d="M400 160 L450 180 L450 230 Q450 260 400 285 Q350 260 350 230 L350 180 Z" fill="#e0f2fe" opacity="0.3"/>
+    
+    <!-- Checkmark -->
+    <path d="M375 220 L390 240 L430 195" stroke="#10b981" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+  
+  <!-- Floating elements -->
+  <g id="floating-icons" opacity="0.6">
+    <!-- Money/Savings -->
+    <g transform="translate(150, 200)">
+      <circle cx="0" cy="0" r="25" fill="#fef3c7" stroke="#f59e0b" stroke-width="2"/>
+      <text x="-8" y="8" font-size="24" fill="#f59e0b">₹</text>
+    </g>
+    
+    <!-- 24/7 Support -->
+    <g transform="translate(650, 200)">
+      <circle cx="0" cy="0" r="25" fill="#dbeafe" stroke="#3b82f6" stroke-width="2"/>
+      <text x="-15" y="8" font-size="16" font-weight="bold" fill="#3b82f6">24/7</text>
+    </g>
+    
+    <!-- Star (Rating) -->
+    <g transform="translate(600, 350)">
+      <polygon points="0,-20 6,-6 20,-6 9,3 12,17 0,8 -12,17 -9,3 -20,-6 -6,-6" fill="#fbbf24" stroke="#f59e0b" stroke-width="2"/>
+    </g>
+    
+    <!-- Medical/Health -->
+    <g transform="translate(200, 350)">
+      <circle cx="0" cy="0" r="25" fill="#fee2e2" stroke="#ef4444" stroke-width="2"/>
+      <path d="M-8 0 L8 0 M0 -8 L0 8" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>
+    </g>
+  </g>
+  
+  <!-- Connecting lines (subtle) -->
+  <g opacity="0.15">
+    <line x1="175" y1="200" x2="350" y2="180" stroke="#0ea5e9" stroke-width="2" stroke-dasharray="5,5"/>
+    <line x1="625" y1="200" x2="450" y2="180" stroke="#0ea5e9" stroke-width="2" stroke-dasharray="5,5"/>
+    <line x1="225" y1="350" x2="320" y2="300" stroke="#0ea5e9" stroke-width="2" stroke-dasharray="5,5"/>
+    <line x1="575" y1="350" x2="480" y2="300" stroke="#0ea5e9" stroke-width="2" stroke-dasharray="5,5"/>
+  </g>
+  
+  <!-- Decorative dots -->
+  <g opacity="0.3">
+    <circle cx="100" cy="150" r="4" fill="#0ea5e9"/>
+    <circle cx="120" cy="180" r="3" fill="#06b6d4"/>
+    <circle cx="700" cy="150" r="4" fill="#0ea5e9"/>
+    <circle cx="680" cy="180" r="3" fill="#06b6d4"/>
+    <circle cx="100" cy="450" r="3" fill="#0ea5e9"/>
+    <circle cx="700" cy="450" r="3" fill="#06b6d4"/>
+  </g>
+  
+  <!-- Gradients -->
+  <defs>
+    <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#0ea5e9;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#06b6d4;stop-opacity:1" />
+    </linearGradient>
+    
+    <linearGradient id="grad2" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#06b6d4;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#0ea5e9;stop-opacity:1" />
+    </linearGradient>
+    
+    <linearGradient id="grad3" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" style="stop-color:#3b82f6;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#8b5cf6;stop-opacity:1" />
+    </linearGradient>
+    
+    <linearGradient id="carGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#0ea5e9;stop-opacity:0.9" />
+      <stop offset="100%" style="stop-color:#06b6d4;stop-opacity:0.9" />
+    </linearGradient>
+    
+    <linearGradient id="roofGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#3b82f6;stop-opacity:0.8" />
+      <stop offset="100%" style="stop-color:#0ea5e9;stop-opacity:0.8" />
+    </linearGradient>
+    
+    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#0ea5e9;stop-opacity:1" />
+      <stop offset="50%" style="stop-color:#06b6d4;stop-opacity:0.95" />
+      <stop offset="100%" style="stop-color:#0ea5e9;stop-opacity:1" />
+    </linearGradient>
+    
+    <radialGradient id="shieldGlow">
+      <stop offset="0%" style="stop-color:#0ea5e9;stop-opacity:0.8" />
+      <stop offset="100%" style="stop-color:#06b6d4;stop-opacity:0" />
+    </radialGradient>
+  </defs>
+</svg>
+
