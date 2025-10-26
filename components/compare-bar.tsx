@@ -3,9 +3,9 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Shield, CheckCircle2, XCircle, ChevronLeft, ChevronRight, Award, TrendingUp, Building2 } from "lucide-react"
+import { Shield, CheckCircle2, XCircle, Award, TrendingUp } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import { ADDONS } from "@/components/addons-panel"
 import type { Plan } from "./plan-card"
 
 export function CompareBar({
@@ -20,24 +20,9 @@ export function CompareBar({
   onRemove: (id: string) => void
 }) {
   const [open, setOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState("0")
   const selected = plans.filter((p) => selectedIds.includes(p.id))
 
   if (selectedIds.length < 2) return null
-
-  const handlePrevious = () => {
-    const currentIndex = parseInt(activeTab)
-    if (currentIndex > 0) {
-      setActiveTab((currentIndex - 1).toString())
-    }
-  }
-
-  const handleNext = () => {
-    const currentIndex = parseInt(activeTab)
-    if (currentIndex < selected.length - 1) {
-      setActiveTab((currentIndex + 1).toString())
-    }
-  }
 
   return (
     <div className="fixed inset-x-0 bottom-0 border-t-2 border-primary/20 backdrop-blur-md bg-background/95 shadow-2xl animate-slide-up z-40">
@@ -88,199 +73,249 @@ export function CompareBar({
               </div>
             </DialogHeader>
             
-            {/* Mobile View - Tabs */}
-            <div className="lg:hidden flex-1 overflow-hidden flex flex-col scrollbar-hide">
-              <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden scrollbar-hide">
-                {/* Tab Navigation */}
-                <div className="border-b bg-muted/20 px-3 py-2 flex-shrink-0">
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={handlePrevious}
-                      disabled={parseInt(activeTab) === 0}
-                      className="h-8 w-8 p-0 flex-shrink-0"
-                    >
-                      <ChevronLeft className="size-4" />
-                    </Button>
-                    <div className="flex-1 overflow-x-auto">
-                      <TabsList className="h-auto bg-transparent p-0 gap-2 inline-flex">
-                        {selected.map((p, idx) => (
-                          <TabsTrigger
-                            key={p.id}
-                            value={idx.toString()}
-                            className="flex-shrink-0 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-xs px-3 py-1.5"
+            {/* Mobile View - Table Layout with Sticky Left Column */}
+            <div className="lg:hidden flex-1 overflow-hidden flex flex-col">
+              <div className="flex-1 overflow-auto">
+                <table className="w-full border-collapse text-xs">
+                  {/* Header Row - Sticky */}
+                  <thead className="sticky top-0 z-20 bg-background shadow-sm">
+                    <tr>
+                      <th className="sticky left-0 z-30 bg-background w-28 p-2 border-b-2 border-r-2 border-border"></th>
+                      {selected.map((plan, idx) => (
+                        <th key={plan.id} className="min-w-[160px] p-2 border-b-2 border-border">
+                          <div className="flex flex-col items-center gap-2">
+                            <img 
+                              src="/insurer-logo.jpg" 
+                              alt={plan.insurer} 
+                              className="size-12 rounded-lg border shadow-sm bg-white p-1"
+                            />
+                            <div className="text-center">
+                              <div className="font-bold text-xs leading-tight">{plan.insurer}</div>
+                              <div className="text-[10px] text-muted-foreground">{plan.settlementRatio}%</div>
+                            </div>
+                            <div className="text-base font-bold text-primary">
+                              ₹{(plan.price / 1000).toFixed(1)}k
+                            </div>
+                          </div>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {/* Price Breakdown Section */}
+                    <tr className="bg-primary/5">
+                      <td colSpan={selected.length + 1} className="sticky left-0 p-2 font-semibold text-xs">
+                        💰 Price Breakdown
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="sticky left-0 bg-background p-2 border-r-2 border-border font-medium text-muted-foreground">
+                        IDV
+                      </td>
+                      {selected.map((plan) => (
+                        <td key={plan.id} className="p-2 text-center border-b border-border font-semibold">
+                          ₹{(plan.idv / 100000).toFixed(1)}L
+                        </td>
+                      ))}
+                    </tr>
+                    {selected[0]?.breakdown && (
+                      <>
+                        <tr>
+                          <td className="sticky left-0 bg-background p-2 border-r-2 border-border font-medium text-muted-foreground">
+                            Base
+                          </td>
+                          {selected.map((plan) => (
+                            <td key={plan.id} className="p-2 text-center border-b border-border">
+                              {plan.breakdown ? `₹${plan.breakdown.base.toLocaleString()}` : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="sticky left-0 bg-background p-2 border-r-2 border-border font-medium text-muted-foreground">
+                            Add-ons
+                          </td>
+                          {selected.map((plan) => (
+                            <td key={plan.id} className="p-2 text-center border-b border-border text-blue-600 font-medium">
+                              {plan.breakdown && plan.breakdown.addons > 0 ? `+₹${plan.breakdown.addons.toLocaleString()}` : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="sticky left-0 bg-background p-2 border-r-2 border-border font-medium text-muted-foreground">
+                            NCB
+                          </td>
+                          {selected.map((plan) => (
+                            <td key={plan.id} className="p-2 text-center border-b border-border text-green-600 font-medium">
+                              {plan.breakdown && plan.breakdown.ncb > 0 ? `−₹${plan.breakdown.ncb.toLocaleString()}` : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr className="bg-muted/30">
+                          <td className="sticky left-0 bg-muted/30 p-2 border-r-2 border-border font-semibold">
+                            Total
+                          </td>
+                          {selected.map((plan) => (
+                            <td key={plan.id} className="p-2 text-center border-b border-border font-bold text-primary">
+                              ₹{plan.breakdown?.total.toLocaleString() || plan.price.toLocaleString()}
+                            </td>
+                          ))}
+                        </tr>
+                      </>
+                    )}
+
+                    {/* Coverage Section */}
+                    <tr className="bg-blue-500/5">
+                      <td colSpan={selected.length + 1} className="sticky left-0 p-2 font-semibold text-xs">
+                        🛡️ Coverage
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="sticky left-0 bg-background p-2 border-r-2 border-border font-medium text-muted-foreground">
+                        Garages
+                      </td>
+                      {selected.map((plan) => (
+                        <td key={plan.id} className="p-2 text-center border-b border-border font-semibold">
+                          {(plan.garages / 1000).toFixed(1)}K
+                        </td>
+                      ))}
+                    </tr>
+                    <tr>
+                      <td className="sticky left-0 bg-background p-2 border-r-2 border-border font-medium text-muted-foreground">
+                        Add-ons
+                      </td>
+                      {selected.map((plan) => (
+                        <td key={plan.id} className="p-2 text-center border-b border-border">
+                          <Badge variant="secondary" className="text-[10px]">
+                            {plan.addOnsIncluded}
+                          </Badge>
+                        </td>
+                      ))}
+                    </tr>
+                    <tr>
+                      <td className="sticky left-0 bg-background p-2 border-r-2 border-border font-medium text-muted-foreground">
+                        Settlement
+                      </td>
+                      {selected.map((plan) => (
+                        <td key={plan.id} className="p-2 text-center border-b border-border">
+                          <Badge 
+                            variant={plan.settlementRatio >= 97 ? "default" : "secondary"}
+                            className={`text-[10px] ${plan.settlementRatio >= 97 ? "bg-green-600" : ""}`}
                           >
-                            {p.insurer}
-                          </TabsTrigger>
-                        ))}
-                      </TabsList>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={handleNext}
-                      disabled={parseInt(activeTab) === selected.length - 1}
-                      className="h-8 w-8 p-0 flex-shrink-0"
-                    >
-                      <ChevronRight className="size-4" />
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Tab Content */}
-                {selected.map((plan, idx) => (
-                  <TabsContent key={plan.id} value={idx.toString()} className="flex-1 overflow-y-auto m-0 p-4 space-y-3 data-[state=inactive]:hidden scrollbar-hide">
-                    {/* Plan Header */}
-                    <div className="sticky top-0 z-10 -mx-4 -mt-4 px-4 pt-4 pb-3 bg-background/95 backdrop-blur-sm border-b mb-3">
-                      <div className="flex items-center gap-3">
-                        <img src="/insurer-logo.jpg" alt={plan.insurer} className="size-14 rounded-xl border-2 shadow-md" />
-                        <div className="flex-1 min-w-0">
-                          <h3 className="font-bold text-lg mb-0.5">{plan.insurer}</h3>
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                            <Award className="size-3.5" />
-                            <span>{plan.settlementRatio}% Settlement</span>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <div className="text-2xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-                            ₹{(plan.price / 1000).toFixed(1)}k
-                          </div>
-                          <div className="text-[10px] text-muted-foreground">per year</div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Key Info Cards */}
-                    <div className="grid grid-cols-2 gap-2 mb-3">
-                      <div className="rounded-lg border bg-gradient-to-br from-primary/5 to-accent/5 p-3">
-                        <div className="text-xs text-muted-foreground mb-1">IDV</div>
-                        <div className="font-bold text-sm">₹{(plan.idv / 100000).toFixed(2)}L</div>
-                      </div>
-                      <div className="rounded-lg border bg-gradient-to-br from-blue-500/5 to-cyan-500/5 p-3">
-                        <div className="text-xs text-muted-foreground mb-1">Garages</div>
-                        <div className="font-bold text-sm">{plan.garages.toLocaleString()}</div>
-                      </div>
-                    </div>
-
-                    {/* Pricing Breakdown */}
-                    <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
-                      <div className="bg-gradient-to-r from-primary/10 to-accent/10 px-3 py-2 border-b">
-                        <h4 className="font-semibold text-sm">💰 Price Breakdown</h4>
-                      </div>
-                      <div className="p-3 space-y-2.5">
-                        {plan.breakdown && (
-                          <>
-                            <div className="flex justify-between text-sm">
-                              <span className="text-muted-foreground">Base Premium</span>
-                              <span className="font-semibold">₹{plan.breakdown.base.toLocaleString()}</span>
-                            </div>
-                            {plan.breakdown.addons > 0 && (
-                              <div className="flex justify-between text-sm">
-                                <span className="text-muted-foreground">Add-ons</span>
-                                <span className="font-semibold text-blue-600">+₹{plan.breakdown.addons.toLocaleString()}</span>
-                              </div>
-                            )}
-                            {plan.breakdown.ncb > 0 && (
-                              <div className="flex justify-between text-sm">
-                                <span className="text-muted-foreground">NCB ({plan.breakdown.ncbPct}%)</span>
-                                <span className="font-semibold text-green-600">−₹{plan.breakdown.ncb.toLocaleString()}</span>
-                              </div>
-                            )}
-                            <div className="h-px bg-border my-1" />
-                            <div className="flex justify-between text-sm">
-                              <span className="text-muted-foreground">Subtotal</span>
-                              <span className="font-semibold">₹{plan.breakdown.subtotal.toLocaleString()}</span>
-                            </div>
-                            <div className="flex justify-between text-sm">
-                              <span className="text-muted-foreground">GST ({plan.breakdown.gstPct}%)</span>
-                              <span className="font-semibold">+₹{plan.breakdown.gst.toLocaleString()}</span>
-                            </div>
-                            <div className="h-px bg-border my-1" />
-                            <div className="flex justify-between text-base font-bold">
-                              <span>Total</span>
-                              <span className="text-primary">₹{plan.breakdown.total.toLocaleString()}</span>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Coverage Stats */}
-                    <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
-                      <div className="bg-gradient-to-r from-blue-500/10 to-cyan-500/10 px-3 py-2 border-b">
-                        <h4 className="font-semibold text-sm">🛡️ Coverage</h4>
-                      </div>
-                      <div className="p-3 space-y-2.5">
-                        <div className="flex justify-between items-center">
-                          <span className="text-sm text-muted-foreground">Add-ons Included</span>
-                          <Badge variant="secondary">{plan.addOnsIncluded}</Badge>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-sm text-muted-foreground">Settlement Ratio</span>
-                          <Badge className={plan.settlementRatio >= 97 ? "bg-green-600" : ""}>
                             {plan.settlementRatio}%
                           </Badge>
-                        </div>
-                      </div>
-                    </div>
+                        </td>
+                      ))}
+                    </tr>
 
-                    {/* Inclusions */}
-                    {plan.inclusions && plan.inclusions.length > 0 && (
-                      <div className="rounded-xl border border-green-500/30 bg-card overflow-hidden shadow-sm">
-                        <div className="bg-gradient-to-r from-green-500/10 to-emerald-500/10 px-3 py-2 border-b border-green-500/30">
-                          <h4 className="font-semibold text-sm flex items-center gap-1.5">
-                            <CheckCircle2 className="size-4 text-green-600" />
-                            What's Covered
-                          </h4>
-                        </div>
-                        <div className="p-3">
-                          <ul className="space-y-2">
-                            {plan.inclusions.slice(0, 8).map((item) => (
-                              <li key={item} className="flex items-start gap-2 text-sm">
-                                <CheckCircle2 className="size-4 text-green-600 mt-0.5 flex-shrink-0" />
-                                <span className="leading-tight">{item}</span>
-                              </li>
-                            ))}
-                            {plan.inclusions.length > 8 && (
-                              <li className="text-xs text-muted-foreground ml-6">
-                                +{plan.inclusions.length - 8} more
-                              </li>
+                    {/* Applied Add-ons Section */}
+                    <tr className="bg-purple-500/5">
+                      <td colSpan={selected.length + 1} className="sticky left-0 p-2 font-semibold text-xs">
+                        ⭐ Applied Add-ons
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="sticky left-0 bg-background p-2 border-r-2 border-border font-medium text-muted-foreground align-top">
+                        Add-ons
+                      </td>
+                      {selected.map((plan) => {
+                        const appliedAddons = plan.addOnsIncluded > 0 ? 
+                          Object.entries(ADDONS).slice(0, plan.addOnsIncluded) : []
+                        return (
+                          <td key={plan.id} className="p-2 border-b border-border align-top">
+                            {appliedAddons.length > 0 ? (
+                              <ul className="space-y-1.5">
+                                {appliedAddons.map(([key, addon]) => (
+                                  <li key={key} className="text-[10px] leading-tight">
+                                    <div className="font-medium">{addon.name}</div>
+                                    <div className="text-primary font-semibold">₹{addon.price}</div>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <span className="text-muted-foreground text-[10px]">No add-ons</span>
                             )}
-                          </ul>
-                        </div>
-                      </div>
-                    )}
+                          </td>
+                        )
+                      })}
+                    </tr>
 
-                    {/* Exclusions */}
-                    {plan.exclusions && plan.exclusions.length > 0 && (
-                      <div className="rounded-xl border border-orange-500/30 bg-card overflow-hidden shadow-sm">
-                        <div className="bg-gradient-to-r from-orange-500/10 to-amber-500/10 px-3 py-2 border-b border-orange-500/30">
-                          <h4 className="font-semibold text-sm flex items-center gap-1.5">
-                            <XCircle className="size-4 text-orange-600" />
-                            What's Not Covered
-                          </h4>
-                        </div>
-                        <div className="p-3">
-                          <ul className="space-y-2">
-                            {plan.exclusions.slice(0, 8).map((item) => (
-                              <li key={item} className="flex items-start gap-2 text-sm">
-                                <XCircle className="size-4 text-orange-600 mt-0.5 flex-shrink-0" />
-                                <span className="leading-tight">{item}</span>
-                              </li>
-                            ))}
-                            {plan.exclusions.length > 8 && (
-                              <li className="text-xs text-muted-foreground ml-6">
-                                +{plan.exclusions.length - 8} more
-                              </li>
-                            )}
-                          </ul>
-                        </div>
-                      </div>
-                    )}
-                  </TabsContent>
-                ))}
-              </Tabs>
+                    {/* Inclusions Section */}
+                    <tr className="bg-green-500/5">
+                      <td colSpan={selected.length + 1} className="sticky left-0 p-2 font-semibold text-xs flex items-center gap-1">
+                        <CheckCircle2 className="size-3 text-green-600" />
+                        What's Covered
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="sticky left-0 bg-background p-2 border-r-2 border-border font-medium text-muted-foreground align-top">
+                        Inclusions
+                      </td>
+                      {selected.map((plan) => (
+                        <td key={plan.id} className="p-2 border-b border-border align-top">
+                          {plan.inclusions && plan.inclusions.length > 0 ? (
+                            <ul className="space-y-1">
+                              {plan.inclusions.slice(0, 3).map((item) => (
+                                <li key={item} className="flex items-start gap-1 text-[10px] leading-tight">
+                                  <CheckCircle2 className="size-2.5 text-green-600 mt-0.5 flex-shrink-0" />
+                                  <span>{item}</span>
+                                </li>
+                              ))}
+                              {plan.inclusions.length > 3 && (
+                                <li className="text-[9px] text-muted-foreground ml-3">
+                                  +{plan.inclusions.length - 3} more
+                                </li>
+                              )}
+                            </ul>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+
+                    {/* Exclusions Section */}
+                    <tr className="bg-orange-500/5">
+                      <td colSpan={selected.length + 1} className="sticky left-0 p-2 font-semibold text-xs flex items-center gap-1">
+                        <XCircle className="size-3 text-orange-600" />
+                        Not Covered
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="sticky left-0 bg-background p-2 border-r-2 border-border font-medium text-muted-foreground align-top">
+                        Exclusions
+                      </td>
+                      {selected.map((plan) => (
+                        <td key={plan.id} className="p-2 border-b border-border align-top">
+                          {plan.exclusions && plan.exclusions.length > 0 ? (
+                            <ul className="space-y-1">
+                              {plan.exclusions.slice(0, 3).map((item) => (
+                                <li key={item} className="flex items-start gap-1 text-[10px] leading-tight">
+                                  <XCircle className="size-2.5 text-orange-600 mt-0.5 flex-shrink-0" />
+                                  <span>{item}</span>
+                                </li>
+                              ))}
+                              {plan.exclusions.length > 3 && (
+                                <li className="text-[9px] text-muted-foreground ml-3">
+                                  +{plan.exclusions.length - 3} more
+                                </li>
+                              )}
+                            </ul>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Scroll Hint */}
+              <div className="flex-shrink-0 px-4 py-2 border-t bg-muted/20 text-center">
+                <span className="text-[10px] text-muted-foreground">
+                  ← Swipe to see more plans • {selected.length} plans selected
+                </span>
+              </div>
             </div>
 
             {/* Desktop View - Traditional Table Layout */}
@@ -377,6 +412,44 @@ export function CompareBar({
                           ))}
                         </tr>
                       ))}
+
+                      <tr className="bg-muted/10">
+                        <td colSpan={selected.length + 1} className="p-2"></td>
+                      </tr>
+
+                      {/* Applied Add-ons Section */}
+                      <tr className="bg-muted/10">
+                        <td colSpan={selected.length + 1} className="p-2 border-t-2 border-border/60">
+                          <h3 className="font-bold text-base flex items-center gap-2 px-2">
+                            ⭐ Applied Add-ons
+                          </h3>
+                        </td>
+                      </tr>
+                      <tr className="hover:bg-muted/30">
+                        <td className="text-sm text-muted-foreground p-3 border-r-2 border-border/60 font-medium align-top">
+                          Add-ons
+                        </td>
+                        {selected.map((plan) => {
+                          const appliedAddons = plan.addOnsIncluded > 0 ? 
+                            Object.entries(ADDONS).slice(0, plan.addOnsIncluded) : []
+                          return (
+                            <td key={plan.id} className="text-sm p-3 align-top">
+                              {appliedAddons.length > 0 ? (
+                                <ul className="space-y-2">
+                                  {appliedAddons.map(([key, addon]) => (
+                                    <li key={key} className="flex flex-col gap-0.5">
+                                      <span className="font-medium">{addon.name}</span>
+                                      <span className="text-primary font-semibold">₹{addon.price}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <span className="text-muted-foreground">No add-ons</span>
+                              )}
+                            </td>
+                          )
+                        })}
+                      </tr>
 
                       <tr className="bg-muted/10">
                         <td colSpan={selected.length + 1} className="p-2"></td>

@@ -7,19 +7,35 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { BackgroundIllustration } from "@/components/background-illustration"
-import { Shield, CheckCircle2, User, Car, FileText, ArrowRight, AlertCircle, ChevronDown, ChevronUp } from "lucide-react"
+import { Shield, CheckCircle2, User, Car, FileText, ArrowRight, AlertCircle, ChevronDown, ChevronUp, CalendarIcon } from "lucide-react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Calendar } from "@/components/ui/calendar"
+import { format } from "date-fns"
 import { ADDONS } from "@/components/addons-panel"
+
+type IDType = "pan" | "aadhaar" | "passport" | "voter-id"
 
 type Customer = {
   fullName?: string
+  dateOfBirth?: string
+  idType?: IDType
+  idNumber?: string
   email?: string
   phone?: string
-  pan?: string
   address1?: string
   address2?: string
   city?: string
   state?: string
   zip?: string
+}
+
+type Nominee = {
+  fullName?: string
+  relationship?: string
+  dateOfBirth?: string
+  phone?: string
 }
 
 type Vehicle = {
@@ -57,6 +73,7 @@ export default function ProposalPage() {
   const router = useRouter()
   const [data, setData] = useState<CheckoutPayload | null>(null)
   const [customer, setCustomer] = useState<Customer>({})
+  const [nominee, setNominee] = useState<Nominee>({})
   const [vehicle, setVehicle] = useState<Vehicle>({
     regNumber: "",
     make: "",
@@ -70,6 +87,8 @@ export default function ProposalPage() {
   const [odPolicy, setOdPolicy] = useState<PolicyDetails>({})
   const [tpPolicy, setTpPolicy] = useState<PolicyDetails>({})
   const [showAddons, setShowAddons] = useState(false)
+  const [step, setStep] = useState<"basic" | "complete">("basic")
+  const [isLoadingCustomer, setIsLoadingCustomer] = useState(false)
 
   useEffect(() => {
     try {
@@ -78,9 +97,11 @@ export default function ProposalPage() {
         const parsed: CheckoutPayload = JSON.parse(raw)
         const defaultCustomer: Customer = {
           fullName: "John Doe",
+          dateOfBirth: "1990-01-01",
+          idType: "pan",
+          idNumber: "ABCDE1234F",
           email: "john.doe@example.com",
           phone: "+91 98765 43210",
-          pan: "ABCDE1234F",
           address1: "221B Baker Street",
           address2: "Kensington",
           city: "Bengaluru",
@@ -130,17 +151,89 @@ export default function ProposalPage() {
     return { base: total, addons: 0, ncb: 0, discount: 0, subtotal: total, gst: 0, total }
   }, [data])
 
+  const hasPersonalAccident = useMemo(() => {
+    return data?.addons?.includes("pa-cover") || false
+  }, [data])
+
+  function validateIDNumber(idType: IDType | undefined, idNumber: string): boolean {
+    if (!idType || !idNumber) return false
+    
+    switch (idType) {
+      case "pan":
+        // PAN: 5 letters, 4 digits, 1 letter (e.g., ABCDE1234F)
+        return /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(idNumber)
+      case "aadhaar":
+        // Aadhaar: 12 digits
+        return /^[0-9]{12}$/.test(idNumber.replace(/\s/g, ""))
+      case "passport":
+        // Passport: 1 letter followed by 7 digits (e.g., A1234567)
+        return /^[A-Z]{1}[0-9]{7}$/.test(idNumber)
+      case "voter-id":
+        // Voter ID: 3 letters followed by 7 digits (e.g., ABC1234567)
+        return /^[A-Z]{3}[0-9]{7}$/.test(idNumber)
+      default:
+        return false
+    }
+  }
+
+  async function fetchCustomerDetails() {
+    const { fullName, dateOfBirth, idType, idNumber } = customer
+    
+    if (!fullName || !dateOfBirth || !idType || !idNumber) {
+      alert("Please fill all required fields")
+      return
+    }
+
+    if (!validateIDNumber(idType, idNumber)) {
+      alert("Invalid ID number format")
+      return
+    }
+
+    setIsLoadingCustomer(true)
+    
+    // Simulate API call
+    try {
+      await new Promise(resolve => setTimeout(resolve, 1500))
+      
+      // Mock API response
+      setCustomer({
+        ...customer,
+        email: "john.doe@example.com",
+        phone: "+91 98765 43210",
+        address1: "221B Baker Street",
+        address2: "Kensington",
+        city: "Bengaluru",
+        state: "Karnataka",
+        zip: "560001",
+      })
+      
+      setStep("complete")
+    } catch (error) {
+      alert("Failed to fetch customer details. Please try again.")
+    } finally {
+      setIsLoadingCustomer(false)
+    }
+  }
+
   function handleContinue() {
     if (!data) return
 
     // Validate required fields
-    if (!customer.fullName || !customer.email || !customer.phone || !customer.pan) {
+    if (!customer.fullName || !customer.dateOfBirth || !customer.idType || !customer.idNumber || !customer.email || !customer.phone) {
       alert("Please fill all required customer details")
       return
     }
     if (!vehicle.regNumber || !vehicle.make || !vehicle.model || !vehicle.year || !vehicle.engineNumber || !vehicle.chassisNumber) {
       alert("Please fill all required vehicle details")
       return
+    }
+
+    // Validate nominee if Personal Accident is selected
+    if (hasPersonalAccident) {
+      if (!nominee.fullName || !nominee.relationship || !nominee.dateOfBirth) {
+        alert("Please fill all required nominee details")
+        return
+      }
     }
 
     const next: CheckoutPayload = {
@@ -208,7 +301,116 @@ export default function ProposalPage() {
           <p className="text-muted-foreground">Please provide accurate details for your insurance policy</p>
         </header>
 
-        {/* Main Grid Layout */}
+        {/* Basic Customer Details Dialog */}
+        <Dialog open={step === "basic"} onOpenChange={() => {}}>
+          <DialogContent 
+            className="sm:max-w-[460px] border-border/50" 
+            onInteractOutside={(e) => e.preventDefault()}
+          >
+            <DialogHeader>
+              <div className="flex items-center gap-3 mb-1">
+                <div className="p-2.5 rounded-lg bg-gradient-to-br from-primary to-accent">
+                  <User className="size-5 text-white" />
+                </div>
+                <div className="text-left">
+                  <DialogTitle className="text-lg">Customer Verification</DialogTitle>
+                  <DialogDescription className="text-xs mt-0.5">
+                    Provide your basic details to continue
+                  </DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+
+            <div className="grid gap-3.5 mt-2">
+              <Field label="Full Name" required>
+                <Input
+                  placeholder="Enter full name"
+                  value={customer.fullName || ""}
+                  onChange={(e) => setCustomer({ ...customer, fullName: e.target.value })}
+                />
+              </Field>
+              
+              <Field label="Date of Birth" required>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className={`w-full justify-start text-left font-normal ${!customer.dateOfBirth && "text-muted-foreground"}`}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {customer.dateOfBirth ? format(new Date(customer.dateOfBirth), "PPP") : "Pick a date"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={customer.dateOfBirth ? new Date(customer.dateOfBirth) : undefined}
+                      onSelect={(date) => setCustomer({ ...customer, dateOfBirth: date ? format(date, "yyyy-MM-dd") : "" })}
+                      initialFocus
+                      captionLayout="dropdown-months"
+                      fromYear={1950}
+                      toYear={new Date().getFullYear()}
+                    />
+                  </PopoverContent>
+                </Popover>
+              </Field>
+              
+              <Field label="ID Type" required>
+                <Select
+                  value={customer.idType || ""}
+                  onValueChange={(value) => setCustomer({ ...customer, idType: value as IDType, idNumber: "" })}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select ID Type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="pan">PAN Number</SelectItem>
+                    <SelectItem value="aadhaar">Aadhaar Number</SelectItem>
+                    <SelectItem value="passport">Passport</SelectItem>
+                    <SelectItem value="voter-id">Voter ID</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+              
+              <Field label="ID Number" required>
+                <Input
+                  placeholder={
+                    customer.idType === "pan" ? "ABCDE1234F" :
+                    customer.idType === "aadhaar" ? "1234 5678 9012" :
+                    customer.idType === "passport" ? "A1234567" :
+                    customer.idType === "voter-id" ? "ABC1234567" :
+                    "Select ID Type first"
+                  }
+                  value={customer.idNumber || ""}
+                  onChange={(e) => setCustomer({ ...customer, idNumber: e.target.value.toUpperCase() })}
+                  disabled={!customer.idType}
+                />
+              </Field>
+            </div>
+
+            <div className="flex gap-2.5 mt-4">
+              <Button
+                variant="outline"
+                onClick={() => router.back()}
+                className="flex-1"
+                disabled={isLoadingCustomer}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={fetchCustomerDetails}
+                disabled={isLoadingCustomer}
+                className="flex-1"
+              >
+                {isLoadingCustomer ? "Fetching..." : "Continue"}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Main Grid Layout - Only show after basic details are fetched */}
+        {step === "complete" && (
+        <>
         <div className="grid lg:grid-cols-3 gap-6 animate-slide-up">
           {/* LEFT COLUMN - Forms */}
           <div className="lg:col-span-2 space-y-6">
@@ -227,11 +429,16 @@ export default function ProposalPage() {
 
               <div className="grid md:grid-cols-2 gap-4">
                 <Field label="Full Name" required>
-                  <Input
-                    placeholder="Enter full name"
-                    value={customer.fullName || ""}
-                    onChange={(e) => setCustomer({ ...customer, fullName: e.target.value })}
-                  />
+                  <Input value={customer.fullName || ""} disabled />
+                </Field>
+                <Field label="Date of Birth" required>
+                  <Input type="date" value={customer.dateOfBirth || ""} disabled />
+                </Field>
+                <Field label="ID Type" required>
+                  <Input value={customer.idType?.toUpperCase().replace("-", " ") || ""} disabled />
+                </Field>
+                <Field label="ID Number" required>
+                  <Input value={customer.idNumber || ""} disabled />
                 </Field>
                 <Field label="Email" required>
                   <Input
@@ -246,14 +453,6 @@ export default function ProposalPage() {
                     placeholder="+91 XXXXX XXXXX"
                     value={customer.phone || ""}
                     onChange={(e) => setCustomer({ ...customer, phone: e.target.value })}
-                  />
-                </Field>
-                <Field label="PAN Number" required>
-                  <Input
-                    placeholder="ABCDE1234F"
-                    value={customer.pan || ""}
-                    onChange={(e) => setCustomer({ ...customer, pan: e.target.value.toUpperCase() })}
-                    maxLength={10}
                   />
                 </Field>
                 <Field label="Address Line 1" required className="md:col-span-2">
@@ -469,6 +668,60 @@ export default function ProposalPage() {
                 </div>
               )}
             </section>
+
+            {/* NOMINEE DETAILS - Only if Personal Accident is selected */}
+            {hasPersonalAccident && (
+              <section className="rounded-2xl border border-border/50 bg-card backdrop-blur-sm p-6 shadow-lg">
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="p-2 rounded-xl bg-green-500/10">
+                    <User className="size-5 text-green-600" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold">Nominee Details</h2>
+                    <p className="text-xs text-muted-foreground">Required for Personal Accident Cover</p>
+                  </div>
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-4">
+                  <Field label="Nominee Full Name" required>
+                    <Input
+                      placeholder="Enter nominee name"
+                      value={nominee.fullName || ""}
+                      onChange={(e) => setNominee({ ...nominee, fullName: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Relationship" required>
+                    <select
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      value={nominee.relationship || ""}
+                      onChange={(e) => setNominee({ ...nominee, relationship: e.target.value })}
+                    >
+                      <option value="">Select Relationship</option>
+                      <option value="spouse">Spouse</option>
+                      <option value="parent">Parent</option>
+                      <option value="child">Child</option>
+                      <option value="sibling">Sibling</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </Field>
+                  <Field label="Date of Birth" required>
+                    <Input
+                      type="date"
+                      value={nominee.dateOfBirth || ""}
+                      onChange={(e) => setNominee({ ...nominee, dateOfBirth: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Phone Number">
+                    <Input
+                      placeholder="+91 XXXXX XXXXX"
+                      value={nominee.phone || ""}
+                      onChange={(e) => setNominee({ ...nominee, phone: e.target.value })}
+                    />
+                  </Field>
+                </div>
+              </section>
+            )}
+
           </div>
 
           {/* RIGHT COLUMN - Plan Summary (Sticky) */}
@@ -621,18 +874,28 @@ export default function ProposalPage() {
                   <span>Your data is encrypted and secure</span>
                 </div>
               </div>
-              <div className="w-full md:w-auto">
-                <Button 
-                  size="lg"
-                  className="w-full md:w-auto h-11 shadow-glow font-bold text-base px-8" 
-                  onClick={handleContinue}
-                >
-                  Continue to Payment →
-                </Button>
-              </div>
+                <div className="w-full md:w-auto flex gap-3">
+                  <Button 
+                    size="lg"
+                    variant="outline"
+                    className="w-full md:w-auto h-11 font-bold text-base px-8" 
+                    onClick={() => router.back()}
+                  >
+                    ← Back
+                  </Button>
+                  <Button 
+                    size="lg"
+                    className="w-full md:w-auto h-11 shadow-glow font-bold text-base px-8" 
+                    onClick={handleContinue}
+                  >
+                    Continue to Payment →
+                  </Button>
+                </div>
             </div>
           </div>
         </div>
+        </>
+        )}
       </div>
     </main>
   )

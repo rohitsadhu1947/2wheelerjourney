@@ -1,11 +1,13 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Pencil, Save, XCircle, AlertTriangle, Shield, CheckCircle2 } from "lucide-react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
+import { Pencil, Save, XCircle, AlertTriangle, Shield, CheckCircle2, Percent, Award } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 type Vehicle = {
@@ -52,9 +54,13 @@ function EditableRow({
 }
 
 export function VehicleDetails({ vehicle: initial }: { vehicle: Vehicle }) {
+  const router = useRouter()
   const [vehicle, setVehicle] = useState<Vehicle>(initial)
   const [editReg, setEditReg] = useState(false)
   const [editSpec, setEditSpec] = useState(false)
+  const [showNCBDialog, setShowNCBDialog] = useState(false)
+  const [claimMade, setClaimMade] = useState<boolean | null>(null)
+  const [selectedNCB, setSelectedNCB] = useState<number | null>(null)
 
   const ctaLabel = useMemo(() => {
     switch (vehicle.insuranceStatus) {
@@ -78,6 +84,35 @@ export function VehicleDetails({ vehicle: initial }: { vehicle: Vehicle }) {
     const s = map[vehicle.insuranceStatus]
     return <Badge className={s.class}>{s.label}</Badge>
   }, [vehicle.insuranceStatus])
+
+  const ncbOptions = [0, 20, 25, 35, 45, 50]
+
+  const handleViewQuotes = () => {
+    setShowNCBDialog(true)
+    setClaimMade(null)
+    setSelectedNCB(null)
+  }
+
+  const handleClaimResponse = (madeClaim: boolean) => {
+    setClaimMade(madeClaim)
+    if (madeClaim) {
+      setSelectedNCB(0)
+    }
+  }
+
+  const handleNCBSelection = (ncb: number) => {
+    setSelectedNCB(ncb)
+  }
+
+  const handleContinue = () => {
+    const ncbValue = claimMade ? 0 : selectedNCB
+    if (ncbValue !== null) {
+      localStorage.setItem("selectedNCB", JSON.stringify(ncbValue))
+      localStorage.setItem("selectedVehicle", JSON.stringify(vehicle))
+      setShowNCBDialog(false)
+      router.push("/plans")
+    }
+  }
 
   return (
     <>
@@ -274,17 +309,131 @@ export function VehicleDetails({ vehicle: initial }: { vehicle: Vehicle }) {
             <div className="w-full md:w-auto">
               <Button 
                 size="lg"
-                className="w-full md:w-auto h-11 shadow-glow font-bold text-base px-8" 
-                asChild
+                className="w-full md:w-auto h-11 shadow-glow font-bold text-base px-8"
+                onClick={handleViewQuotes}
               >
-                <a href="/plans" aria-label={ctaLabel}>
-                  {ctaLabel} →
-                </a>
+                {ctaLabel} →
               </Button>
             </div>
           </div>
         </div>
       </div>
+
+      {/* NCB Confirmation Dialog */}
+      <Dialog open={showNCBDialog} onOpenChange={setShowNCBDialog}>
+        <DialogContent className="sm:max-w-[480px] border-border/50">
+          <DialogHeader>
+            <div className="flex items-center gap-3 mb-1">
+              <div className="p-2.5 rounded-lg bg-gradient-to-br from-primary to-accent">
+                <Shield className="size-5 text-white" />
+              </div>
+              <div className="text-left">
+                <DialogTitle className="text-lg">No Claim Bonus</DialogTitle>
+                <DialogDescription className="text-xs mt-0.5">
+                  {claimMade === null ? "Tell us about your claim history" : claimMade ? "NCB not applicable" : "Select your current NCB"}
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-4 mt-2">
+            {/* Question */}
+            <div className="space-y-2.5">
+              <label className="text-sm font-medium">
+                Did you make any claim in your existing policy?
+              </label>
+              <div className="grid grid-cols-2 gap-2.5">
+                <Button
+                  type="button"
+                  variant={claimMade === true ? "default" : "outline"}
+                  onClick={() => handleClaimResponse(true)}
+                  className="h-auto py-3 px-4 justify-start"
+                >
+                  <div className="text-left">
+                    <div className="font-semibold text-sm">Yes</div>
+                    <div className="text-xs opacity-80">Made a claim</div>
+                  </div>
+                </Button>
+                <Button
+                  type="button"
+                  variant={claimMade === false ? "default" : "outline"}
+                  onClick={() => handleClaimResponse(false)}
+                  className="h-auto py-3 px-4 justify-start"
+                >
+                  <div className="text-left">
+                    <div className="font-semibold text-sm">No</div>
+                    <div className="text-xs opacity-80">No claims</div>
+                  </div>
+                </Button>
+              </div>
+            </div>
+
+            {/* NCB Result for Yes */}
+            {claimMade === true && (
+              <div className="rounded-lg border bg-muted/50 p-3.5 animate-slide-up">
+                <div className="flex items-start gap-2.5">
+                  <div className="p-1.5 rounded-md bg-background">
+                    <Percent className="size-3.5 text-muted-foreground" />
+                  </div>
+                  <div className="flex-1 space-y-1">
+                    <p className="text-sm font-medium">Your NCB: 0%</p>
+                    <p className="text-xs text-muted-foreground">
+                      NCB resets to 0% when a claim is made during the policy period.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* NCB Options for No */}
+            {claimMade === false && (
+              <div className="space-y-2.5 animate-slide-up">
+                <label className="text-sm font-medium">
+                  Select your current NCB percentage
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {ncbOptions.map((ncb) => (
+                    <Button
+                      key={ncb}
+                      type="button"
+                      variant={selectedNCB === ncb ? "default" : "outline"}
+                      onClick={() => handleNCBSelection(ncb)}
+                      className="h-12 flex-col gap-0.5"
+                    >
+                      <span className="text-base font-semibold">{ncb}%</span>
+                      {selectedNCB === ncb && (
+                        <CheckCircle2 className="size-3 opacity-80" />
+                      )}
+                    </Button>
+                  ))}
+                </div>
+                {selectedNCB !== null && selectedNCB > 0 && (
+                  <p className="text-xs text-muted-foreground text-center">
+                    You'll get {selectedNCB}% discount on your premium
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex gap-2.5 mt-4">
+            <Button
+              variant="outline"
+              onClick={() => setShowNCBDialog(false)}
+              className="flex-1"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleContinue}
+              disabled={selectedNCB === null}
+              className="flex-1"
+            >
+              Continue
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

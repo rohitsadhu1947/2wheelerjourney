@@ -76,84 +76,90 @@ export function PlanCard({
   
   return (
     <>
-      {/* Mobile Compact View */}
-      <Card className="md:hidden relative overflow-hidden flex flex-row items-center group hover:shadow-lg transition-all duration-200 shadow-md border-border/80 bg-card hover:border-primary/30 p-2 gap-2">
-        {/* Checkbox */}
-        <div className="flex-shrink-0">
-          <Checkbox 
-            checked={checked} 
-            aria-label="Select for comparison" 
-            onCheckedChange={() => onToggle(plan.id)}
-            className="h-4 w-4 bg-background border-2 shadow-sm"
-          />
-        </div>
-
-        {/* Logo */}
-        <div className="flex-shrink-0">
-          <img 
-            src={logoUrl} 
-            alt={`${plan.insurer} logo`} 
-            className="size-10 rounded-lg object-contain bg-white border border-border/50 p-1.5"
-            onError={(e) => {
-              e.currentTarget.src = "/insurer-logo.jpg"
-            }}
-          />
-        </div>
-
-        {/* Main Content */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2 mb-1">
-            <div className="flex-1 min-w-0">
-              <h3 className="font-bold text-sm leading-tight truncate">{plan.insurer}</h3>
-              <div className="text-[10px] text-muted-foreground">
-                <span className={`font-semibold ${plan.settlementRatio >= 97 ? "text-green-600" : "text-foreground"}`}>
-                  {plan.settlementRatio}%
-                </span> Claims
+      {/* Mobile Redesigned View */}
+      <Card className="md:hidden relative overflow-hidden group hover:shadow-lg transition-all duration-200 shadow-md border-border/80 bg-card hover:border-primary/30">
+        <CardHeader className="p-2.5 pb-2">
+          {/* Top Row */}
+          <div className="flex items-start gap-2.5">
+            <img 
+              src={logoUrl} 
+              alt={`${plan.insurer} logo`} 
+              className="size-14 rounded-lg object-contain bg-white border border-border/50 p-2 flex-shrink-0"
+              onError={(e) => {
+                e.currentTarget.src = "/insurer-logo.jpg"
+              }}
+            />
+            <div className="flex-1 min-w-0 space-y-0.5">
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="font-bold text-sm leading-tight">{plan.insurer}</h3>
+                <Checkbox 
+                  checked={checked} 
+                  aria-label="Select for comparison" 
+                  onCheckedChange={() => onToggle(plan.id)}
+                  className="h-4 w-4 bg-background border-2 shadow-sm flex-shrink-0"
+                />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Badge variant="secondary" className="text-[9px] h-3.5 px-1.5 py-0 font-medium">
+                  {plan.planType === "comprehensive" ? "Comp." : plan.planType === "third-party" ? "TP" : "OD"}
+                </Badge>
+                <span className="text-[9px] text-muted-foreground">
+                  {plan.settlementRatio}% Claims
+                </span>
               </div>
             </div>
-            <div className="text-right flex-shrink-0">
-              <div className="text-base font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-                ₹{(plan.price / 1000).toFixed(1)}k
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-2.5 pt-0 space-y-2">
+          {/* Price Section */}
+          <div className="p-2 rounded-lg bg-primary/5 border border-primary/20">
+            <div className="flex items-baseline justify-between">
+              <div>
+                <div className="text-[10px] text-muted-foreground mb-0.5">Premium</div>
+                <div className="text-lg font-bold leading-tight">₹{plan.price.toLocaleString()}</div>
               </div>
-              <div className="text-[9px] text-muted-foreground">per year</div>
+              <div className="text-right">
+                <div className="text-[9px] text-muted-foreground">or</div>
+                <div className="text-xs font-semibold text-primary">₹{perMonth}/mo</div>
+              </div>
             </div>
           </div>
 
-          {/* Compact Details */}
-          <div className="flex items-center gap-2 text-[10px] mb-1">
-            <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted/40 border border-border/30">
-              <span className="text-muted-foreground">IDV:</span>
-              <span className="font-semibold">₹{(plan.idv / 1000).toFixed(0)}k</span>
+          {/* Key Stats */}
+          <div className="grid grid-cols-2 gap-1.5">
+            <div className="p-2 rounded-md bg-muted/50 border border-border/50">
+              <div className="text-[9px] text-muted-foreground mb-0.5">IDV Value</div>
+              <div className="text-sm font-semibold leading-tight">₹{(plan.idv / 100000).toFixed(1)}L</div>
             </div>
-            <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted/40 border border-border/30">
-              <span className="text-muted-foreground">Garages:</span>
-              <span className="font-semibold">{(plan.garages / 1000).toFixed(1)}k</span>
+            <div className="p-2 rounded-md bg-muted/50 border border-border/50">
+              <div className="text-[9px] text-muted-foreground mb-0.5">Garages</div>
+              <div className="text-sm font-semibold leading-tight">{(plan.garages / 1000).toFixed(1)}K+</div>
             </div>
           </div>
 
-          {/* Addons - Simple count only */}
+          {/* Add-ons Badge */}
           {appliedAddons.length > 0 && (
-            <div className="flex items-center gap-1 text-[10px] text-primary font-semibold">
-              <Shield className="size-2.5" />
-              <span>{appliedAddons.length} Add-on{appliedAddons.length > 1 ? 's' : ''} included</span>
+            <div className="flex items-center gap-1 px-2 py-1.5 rounded-md bg-green-500/5 border border-green-500/20">
+              <Shield className="size-3 text-green-600 flex-shrink-0" />
+              <span className="text-[10px] text-green-700 dark:text-green-400 font-medium">
+                {appliedAddons.length} Add-on{appliedAddons.length > 1 ? 's' : ''} included
+              </span>
             </div>
           )}
 
-          {/* Actions */}
-          <div className="flex gap-1">
-            <Button onClick={() => onBuy(plan.id)} size="sm" className="flex-1 h-7 text-[10px] shadow-md font-semibold">
-              Buy Now →
-            </Button>
+          {/* Action Buttons */}
+          <div className="flex gap-1.5">
             <Dialog>
               <DialogTrigger asChild>
-                <Button variant="outline" size="sm" onClick={() => onView(plan.id)} className="h-7 px-2 text-[10px]">
+                <Button variant="outline" size="sm" onClick={() => onView(plan.id)} className="flex-1 h-8 text-[11px] font-medium">
                   Details
                 </Button>
               </DialogTrigger>
               <DialogContent className="sm:max-w-2xl w-[calc(100%-2rem)] max-h-[85vh] overflow-y-auto scrollbar-hide">
                 <DialogHeader>
                   <div className="flex items-center gap-3">
-                    <div className="relative flex items-center justify-center size-12 rounded-lg bg-white border border-border/50 p-2 shadow-sm">
+                    <div className="relative flex items-center justify-center size-16 rounded-lg bg-white border border-border/50 p-2 shadow-sm">
                       <img 
                         src={logoUrl} 
                         alt={`${plan.insurer} logo`} 
@@ -247,8 +253,11 @@ export function PlanCard({
                 </div>
               </DialogContent>
             </Dialog>
+            <Button onClick={() => onBuy(plan.id)} size="sm" className="flex-1 h-8 text-[11px] shadow-md font-semibold rounded-md">
+              Buy Now →
+            </Button>
           </div>
-        </div>
+        </CardContent>
       </Card>
 
       {/* Desktop/Tablet View - Keep original design */}
@@ -267,7 +276,7 @@ export function PlanCard({
           {/* Header - Logo and Insurer */}
           <CardHeader className="pb-2 pt-3">
           <div className="flex flex-col items-center text-center gap-2">
-            <div className="relative flex items-center justify-center size-16 rounded-xl bg-white border-2 border-border/50 p-2 shadow-sm">
+            <div className="relative flex items-center justify-center size-20 rounded-xl bg-white border-2 border-border/50 p-2.5 shadow-sm">
               <img 
                 src={logoUrl} 
                 alt={`${plan.insurer} logo`} 
@@ -324,7 +333,7 @@ export function PlanCard({
 
         {/* Footer - Actions */}
         <div className="px-3 pb-3 pt-0 space-y-1.5">
-          <Button onClick={() => onBuy(plan.id)} size="sm" className="w-full shadow-lg font-semibold text-xs h-8">
+          <Button onClick={() => onBuy(plan.id)} size="sm" className="w-full shadow-lg font-semibold text-xs h-8 rounded-md">
             Buy Now →
           </Button>
           <Dialog>
@@ -336,7 +345,7 @@ export function PlanCard({
           <DialogContent className="sm:max-w-2xl w-[calc(100%-2rem)] max-h-[85vh] overflow-y-auto scrollbar-hide">
             <DialogHeader>
               <div className="flex items-center gap-3">
-                <div className="relative flex items-center justify-center size-12 rounded-lg bg-white border border-border/50 p-2 shadow-sm">
+                <div className="relative flex items-center justify-center size-16 rounded-lg bg-white border border-border/50 p-2 shadow-sm">
                   <img 
                     src={logoUrl} 
                     alt={`${plan.insurer} logo`} 
@@ -523,3 +532,4 @@ export function PlanCard({
     </>
   )
 }
+

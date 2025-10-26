@@ -605,8 +605,8 @@ export default function PlansPage() {
       </section>
 
       {/* Trust Section */}
-      <section className="relative mx-auto max-w-screen-xl px-2 sm:px-4 py-12 mb-8 bg-section">
-        <div className="rounded-2xl border border-border/60 p-8 md:p-12 bg-gradient-to-br from-primary/5 via-accent/5 to-card/50 backdrop-blur-sm shadow-sm">
+      <section className="relative mx-auto max-w-screen-xl px-2 sm:px-4 py-12 mb-8">
+        <div className="rounded-2xl border border-border/50 p-8 md:p-12 bg-card backdrop-blur-sm shadow-lg">
           <div className="text-center space-y-4 mb-8">
             <h2 className="text-2xl md:text-3xl font-bold">Why Trust SureDrive?</h2>
             <p className="text-muted-foreground max-w-2xl mx-auto">
