@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { RazorpayPopup } from "@/components/razorpay-popup"
 import { BackgroundIllustration } from "@/components/background-illustration"
-import { Shield, Lock, CheckCircle2, TrendingUp, User, Car, FileText, Edit2, Save, X, Calendar, CreditCard, Phone, Mail, MapPin, Hash } from "lucide-react"
+import { Shield, Lock, CheckCircle2, TrendingUp, User, Car, FileText, Edit2, Save, X, Calendar, CreditCard, Phone, Mail, MapPin, Hash, ChevronDown, ChevronUp } from "lucide-react"
 import { ADDONS } from "@/components/addons-panel"
 
 type Customer = {
@@ -74,6 +74,7 @@ export default function PaymentPage() {
   const [isEditingVehicle, setIsEditingVehicle] = useState(false)
   const [isEditingPolicy, setIsEditingPolicy] = useState(false)
   const [showRazorpay, setShowRazorpay] = useState(false)
+  const [showAddons, setShowAddons] = useState(false)
 
   useEffect(() => {
     try {
@@ -723,52 +724,82 @@ export default function PaymentPage() {
 
                 {/* Add-ons if any */}
                 {data.addons && data.addons.length > 0 && (
-                  <div className="mt-5 space-y-2">
-                    <div className="text-xs font-semibold text-primary mb-2 flex items-center gap-1.5">
-                      <Shield className="size-3.5" />
-                      Selected Add-ons ({data.addons.length})
-                    </div>
-                    <div className="space-y-2 max-h-[200px] overflow-y-auto scrollbar-hide">
-                      {data.addons.map((addonKey: string, idx: number) => {
-                        const addon = ADDONS[addonKey]
-                        if (!addon) return null
-                        return (
-                          <div key={idx} className="flex items-center justify-between p-2 rounded-lg bg-muted/30 border border-border/50">
-                            <div className="flex-1">
-                              <div className="text-xs font-medium">{addon.name}</div>
-                              <div className="text-[10px] text-muted-foreground line-clamp-1">{addon.description}</div>
+                  <div className="mt-5">
+                    <button
+                      onClick={() => setShowAddons(!showAddons)}
+                      className="w-full flex items-center justify-between p-3 rounded-lg bg-primary/5 border border-primary/20 hover:bg-primary/10 transition-colors"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Shield className="size-4 text-primary" />
+                        <span className="text-sm font-semibold text-primary">
+                          Selected Add-ons ({data.addons.length})
+                        </span>
+                      </div>
+                      {showAddons ? (
+                        <ChevronUp className="size-4 text-primary" />
+                      ) : (
+                        <ChevronDown className="size-4 text-primary" />
+                      )}
+                    </button>
+                    
+                    {showAddons && (
+                      <div className="mt-2 space-y-2">
+                        {data.addons.map((addonKey: string, idx: number) => {
+                          const addon = ADDONS[addonKey]
+                          if (!addon) return null
+                          return (
+                            <div key={idx} className="flex items-center justify-between p-2 rounded-lg bg-muted/30 border border-border/50 animate-slide-up">
+                              <div className="flex-1">
+                                <div className="text-xs font-medium">{addon.name}</div>
+                                <div className="text-[10px] text-muted-foreground line-clamp-1">{addon.description}</div>
+                              </div>
+                              <div className="ml-2 text-xs font-bold text-primary">₹{addon.price}</div>
                             </div>
-                            <div className="ml-2 text-xs font-bold text-primary">₹{addon.price}</div>
-            </div>
-                        )
-                      })}
-            </div>
-          </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
                 )}
 
-                {/* Pay Button */}
+                {/* Payment CTA Card */}
+                <div className="mt-6 rounded-2xl border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-accent/5 p-5 shadow-lg backdrop-blur-sm">
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="size-5 text-green-500" />
+                        <p className="font-semibold text-base">Ready to Complete Payment</p>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Secure your vehicle with comprehensive insurance coverage from a trusted provider.
+                      </p>
+                    </div>
+                    
+                    {/* Trust Indicators */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <Lock className="size-3" />
+                        <span>256-bit SSL Encrypted Payment</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <TrendingUp className="size-3" />
+                        <span>Instant Policy Activation</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <Shield className="size-3" />
+                        <span>IRDAI Approved Insurer</span>
+                      </div>
+                    </div>
+
+                    {/* Pay Button */}
             <Button 
               size="lg"
-                  className="w-full mt-6 h-12 shadow-glow font-bold text-base" 
+                      className="w-full h-11 shadow-glow font-bold text-base" 
               onClick={() => setShowRazorpay(true)}
             >
-                  <Lock className="size-4 mr-2" />
-                  Pay ₹{price.total.toLocaleString()}
+                      <Lock className="size-4 mr-2" />
+                      Pay ₹{price.total.toLocaleString()} →
             </Button>
-
-                {/* Trust Indicators */}
-                <div className="mt-4 space-y-2">
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <CheckCircle2 className="size-3.5 text-green-500" />
-                    <span>100% Secure Payment</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <TrendingUp className="size-3.5 text-blue-500" />
-                    <span>Instant Policy Activation</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Shield className="size-3.5 text-primary" />
-                    <span>IRDAI Approved Insurer</span>
                   </div>
                 </div>
               </section>

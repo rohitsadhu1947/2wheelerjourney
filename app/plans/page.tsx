@@ -311,7 +311,7 @@ export default function PlansPage() {
     } catch (_) {
       // ignore storage errors
     }
-    router.push("/payment")
+    router.push("/proposal")
   }
 
   return (

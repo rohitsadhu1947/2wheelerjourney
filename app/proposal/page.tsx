@@ -1,0 +1,652 @@
+"use client"
+
+import type React from "react"
+import { useEffect, useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { BackgroundIllustration } from "@/components/background-illustration"
+import { Shield, CheckCircle2, User, Car, FileText, ArrowRight, AlertCircle, ChevronDown, ChevronUp } from "lucide-react"
+import { ADDONS } from "@/components/addons-panel"
+
+type Customer = {
+  fullName?: string
+  email?: string
+  phone?: string
+  pan?: string
+  address1?: string
+  address2?: string
+  city?: string
+  state?: string
+  zip?: string
+}
+
+type Vehicle = {
+  regNumber: string
+  make?: string
+  model?: string
+  variant?: string
+  year?: string
+  engineNumber?: string
+  chassisNumber?: string
+}
+
+type PreviousPolicyType = "comprehensive" | "third-party"
+
+type PolicyDetails = {
+  insurer?: string
+  expiryDate?: string
+  policyNumber?: string
+}
+
+type CheckoutPayload = {
+  plan: any
+  addons: string[]
+  vehicle: Vehicle | null
+  customer?: Customer
+  previousPolicy?: {
+    policyType?: PreviousPolicyType
+    odPolicy?: PolicyDetails
+    tpPolicy?: PolicyDetails
+  }
+  ts: number
+}
+
+export default function ProposalPage() {
+  const router = useRouter()
+  const [data, setData] = useState<CheckoutPayload | null>(null)
+  const [customer, setCustomer] = useState<Customer>({})
+  const [vehicle, setVehicle] = useState<Vehicle>({
+    regNumber: "",
+    make: "",
+    model: "",
+    variant: "",
+    year: "",
+    engineNumber: "",
+    chassisNumber: "",
+  })
+  const [policyType, setPolicyType] = useState<PreviousPolicyType>("comprehensive")
+  const [odPolicy, setOdPolicy] = useState<PolicyDetails>({})
+  const [tpPolicy, setTpPolicy] = useState<PolicyDetails>({})
+  const [showAddons, setShowAddons] = useState(false)
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("selectedCheckout")
+      if (raw) {
+        const parsed: CheckoutPayload = JSON.parse(raw)
+        const defaultCustomer: Customer = {
+          fullName: "John Doe",
+          email: "john.doe@example.com",
+          phone: "+91 98765 43210",
+          pan: "ABCDE1234F",
+          address1: "221B Baker Street",
+          address2: "Kensington",
+          city: "Bengaluru",
+          state: "Karnataka",
+          zip: "560001",
+        }
+        const defaultOD: PolicyDetails = {
+          insurer: "ICICI Lombard",
+          expiryDate: "2026-03-31",
+          policyNumber: "OD-1234-5678",
+        }
+        const defaultTP: PolicyDetails = {
+          insurer: "ICICI Lombard",
+          expiryDate: "2026-03-31",
+          policyNumber: "TP-8765-4321",
+        }
+        const defaultVehicle: Vehicle = {
+          regNumber: "KA01AB1234",
+          make: "Honda",
+          model: "City",
+          variant: "VX CVT",
+          year: "2019",
+          engineNumber: "HN45678912",
+          chassisNumber: "MA3EW51S08C123456",
+        }
+        setData(parsed)
+        setCustomer({ ...defaultCustomer, ...(parsed.customer || {}) })
+        setVehicle({ ...defaultVehicle, ...(parsed.vehicle || {}) })
+        setPolicyType(parsed.previousPolicy?.policyType || "comprehensive")
+        setOdPolicy({ ...defaultOD, ...(parsed.previousPolicy?.odPolicy || {}) })
+        setTpPolicy({ ...defaultTP, ...(parsed.previousPolicy?.tpPolicy || {}) })
+      } else {
+        router.push("/plans")
+      }
+    } catch {
+      router.push("/plans")
+    }
+  }, [router])
+
+  const price = useMemo(() => {
+    const bd = (data as any)?.plan?.breakdown
+    if (bd) {
+      const { base = 0, addons = 0, ncb = 0, discount = 0, subtotal = 0, gst = 0, total = 0 } = bd
+      return { base, addons, ncb, discount, subtotal, gst, total }
+    }
+    const total = Number((data as any)?.plan?.price || 0)
+    return { base: total, addons: 0, ncb: 0, discount: 0, subtotal: total, gst: 0, total }
+  }, [data])
+
+  function handleContinue() {
+    if (!data) return
+
+    // Validate required fields
+    if (!customer.fullName || !customer.email || !customer.phone || !customer.pan) {
+      alert("Please fill all required customer details")
+      return
+    }
+    if (!vehicle.regNumber || !vehicle.make || !vehicle.model || !vehicle.year || !vehicle.engineNumber || !vehicle.chassisNumber) {
+      alert("Please fill all required vehicle details")
+      return
+    }
+
+    const next: CheckoutPayload = {
+      ...data,
+      customer,
+      vehicle,
+      previousPolicy: { policyType, odPolicy, tpPolicy },
+    }
+    try {
+      localStorage.setItem("selectedCheckout", JSON.stringify(next))
+      router.push("/payment")
+    } catch (error) {
+      alert("Failed to save data. Please try again.")
+    }
+  }
+
+  if (!data) {
+    return (
+      <main className="container mx-auto max-w-7xl p-4">
+        <div className="flex items-center justify-center min-h-[50vh]">
+          <div className="text-center">
+            <div className="inline-block p-4 rounded-full bg-primary/10 mb-4">
+              <Shield className="size-8 text-primary animate-pulse" />
+            </div>
+            <h1 className="text-2xl font-bold mb-2">Loading Proposal Form</h1>
+            <p className="text-muted-foreground">Please wait...</p>
+          </div>
+        </div>
+      </main>
+    )
+  }
+
+  return (
+    <main className="relative min-h-screen overflow-hidden bg-gradient-to-b from-background to-muted/20">
+      {/* Background Pattern */}
+      <div className="absolute inset-0 pattern-dots opacity-20 pointer-events-none" />
+      
+      {/* Background Illustrations */}
+      <BackgroundIllustration variant="payment" />
+      
+      {/* Header */}
+      <div className="sticky top-0 z-50 backdrop-blur-md bg-background/95 border-b shadow-sm">
+        <div className="container mx-auto max-w-7xl px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-gradient-to-br from-primary to-accent shadow-md">
+              <Shield className="size-5 text-white" />
+            </div>
+            <div>
+              <div className="font-bold text-lg">Insurance Proposal</div>
+              <div className="text-xs text-muted-foreground">Complete your details to proceed</div>
+            </div>
+          </div>
+          <Button variant="outline" onClick={() => router.back()} className="gap-2" size="sm">
+            ← Back to Plans
+          </Button>
+        </div>
+      </div>
+
+      <div className="container mx-auto max-w-7xl px-4 py-6">
+        {/* Page Header */}
+        <header className="mb-6 animate-fade-in">
+          <h1 className="text-3xl md:text-4xl font-bold mb-2">
+            Complete Your <span className="gradient-text">Proposal</span>
+          </h1>
+          <p className="text-muted-foreground">Please provide accurate details for your insurance policy</p>
+        </header>
+
+        {/* Main Grid Layout */}
+        <div className="grid lg:grid-cols-3 gap-6 animate-slide-up">
+          {/* LEFT COLUMN - Forms */}
+          <div className="lg:col-span-2 space-y-6">
+            
+            {/* CUSTOMER DETAILS */}
+            <section className="rounded-2xl border border-border/50 bg-card backdrop-blur-sm p-6 shadow-lg">
+              <div className="flex items-center gap-3 mb-5">
+                <div className="p-2 rounded-xl bg-purple-500/10">
+                  <User className="size-5 text-purple-600" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold">Customer Details</h2>
+                  <p className="text-xs text-muted-foreground">Primary policy holder information</p>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-4">
+                <Field label="Full Name" required>
+                  <Input
+                    placeholder="Enter full name"
+                    value={customer.fullName || ""}
+                    onChange={(e) => setCustomer({ ...customer, fullName: e.target.value })}
+                  />
+                </Field>
+                <Field label="Email" required>
+                  <Input
+                    type="email"
+                    placeholder="your@email.com"
+                    value={customer.email || ""}
+                    onChange={(e) => setCustomer({ ...customer, email: e.target.value })}
+                  />
+                </Field>
+                <Field label="Phone" required>
+                  <Input
+                    placeholder="+91 XXXXX XXXXX"
+                    value={customer.phone || ""}
+                    onChange={(e) => setCustomer({ ...customer, phone: e.target.value })}
+                  />
+                </Field>
+                <Field label="PAN Number" required>
+                  <Input
+                    placeholder="ABCDE1234F"
+                    value={customer.pan || ""}
+                    onChange={(e) => setCustomer({ ...customer, pan: e.target.value.toUpperCase() })}
+                    maxLength={10}
+                  />
+                </Field>
+                <Field label="Address Line 1" required className="md:col-span-2">
+                  <Input
+                    placeholder="House/Flat No, Building Name"
+                    value={customer.address1 || ""}
+                    onChange={(e) => setCustomer({ ...customer, address1: e.target.value })}
+                  />
+                </Field>
+                <Field label="Address Line 2" className="md:col-span-2">
+                  <Input
+                    placeholder="Street, Locality (Optional)"
+                    value={customer.address2 || ""}
+                    onChange={(e) => setCustomer({ ...customer, address2: e.target.value })}
+                  />
+                </Field>
+                <Field label="City" required>
+                  <Input
+                    placeholder="City"
+                    value={customer.city || ""}
+                    onChange={(e) => setCustomer({ ...customer, city: e.target.value })}
+                  />
+                </Field>
+                <Field label="State" required>
+                  <Input
+                    placeholder="State"
+                    value={customer.state || ""}
+                    onChange={(e) => setCustomer({ ...customer, state: e.target.value })}
+                  />
+                </Field>
+                <Field label="PIN Code" required>
+                  <Input
+                    placeholder="560001"
+                    value={customer.zip || ""}
+                    onChange={(e) => setCustomer({ ...customer, zip: e.target.value })}
+                    maxLength={6}
+                  />
+                </Field>
+              </div>
+            </section>
+
+            {/* VEHICLE DETAILS */}
+            <section className="rounded-2xl border border-border/50 bg-card backdrop-blur-sm p-6 shadow-lg">
+              <div className="flex items-center gap-3 mb-5">
+                <div className="p-2 rounded-xl bg-blue-500/10">
+                  <Car className="size-5 text-blue-600" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold">Vehicle Details</h2>
+                  <p className="text-xs text-muted-foreground">Registered vehicle information</p>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-3 gap-4">
+                <Field label="Registration Number" required className="md:col-span-3">
+                  <Input
+                    placeholder="KA01AB1234"
+                    value={vehicle.regNumber || ""}
+                    onChange={(e) => setVehicle({ ...vehicle, regNumber: e.target.value.toUpperCase() })}
+                  />
+                </Field>
+                <Field label="Make" required>
+                  <Input
+                    placeholder="Honda"
+                    value={vehicle.make || ""}
+                    onChange={(e) => setVehicle({ ...vehicle, make: e.target.value })}
+                  />
+                </Field>
+                <Field label="Model" required>
+                  <Input
+                    placeholder="City"
+                    value={vehicle.model || ""}
+                    onChange={(e) => setVehicle({ ...vehicle, model: e.target.value })}
+                  />
+                </Field>
+                <Field label="Year" required>
+                  <Input
+                    placeholder="2019"
+                    value={vehicle.year || ""}
+                    onChange={(e) => setVehicle({ ...vehicle, year: e.target.value })}
+                    maxLength={4}
+                  />
+                </Field>
+                <Field label="Variant" className="md:col-span-3">
+                  <Input
+                    placeholder="VX CVT"
+                    value={vehicle.variant || ""}
+                    onChange={(e) => setVehicle({ ...vehicle, variant: e.target.value })}
+                  />
+                </Field>
+                <Field label="Engine Number" required>
+                  <Input
+                    placeholder="HN45678912"
+                    value={vehicle.engineNumber || ""}
+                    onChange={(e) => setVehicle({ ...vehicle, engineNumber: e.target.value.toUpperCase() })}
+                  />
+                </Field>
+                <Field label="Chassis Number" required className="md:col-span-2">
+                  <Input
+                    placeholder="MA3EW51S08C123456"
+                    value={vehicle.chassisNumber || ""}
+                    onChange={(e) => setVehicle({ ...vehicle, chassisNumber: e.target.value.toUpperCase() })}
+                  />
+                </Field>
+              </div>
+            </section>
+
+            {/* PREVIOUS POLICY */}
+            <section className="rounded-2xl border border-border/50 bg-card backdrop-blur-sm p-6 shadow-lg">
+              <div className="flex items-center gap-3 mb-5">
+                <div className="p-2 rounded-xl bg-purple-500/10">
+                  <FileText className="size-5 text-purple-600" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold">Previous Policy</h2>
+                  <p className="text-xs text-muted-foreground">Existing insurance details</p>
+                </div>
+              </div>
+
+              <div className="mb-4 flex gap-3">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="policyType"
+                    checked={policyType === "comprehensive"}
+                    onChange={() => setPolicyType("comprehensive")}
+                    className="w-4 h-4"
+                  />
+                  <span className="text-sm">Comprehensive</span>
+                </label>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="policyType"
+                    checked={policyType === "third-party"}
+                    onChange={() => setPolicyType("third-party")}
+                    className="w-4 h-4"
+                  />
+                  <span className="text-sm">Third-Party</span>
+                </label>
+              </div>
+              
+              {policyType === "comprehensive" && (
+                <div className="grid md:grid-cols-2 gap-6">
+                  <div className="space-y-3">
+                    <div className="text-sm font-semibold text-primary mb-2">Own Damage (OD)</div>
+                    <Field label="Previous Insurer">
+                      <Input
+                        value={odPolicy.insurer || ""}
+                        onChange={(e) => setOdPolicy({ ...odPolicy, insurer: e.target.value })}
+                      />
+                    </Field>
+                    <Field label="Expiry Date">
+                      <Input
+                        type="date"
+                        value={odPolicy.expiryDate || ""}
+                        onChange={(e) => setOdPolicy({ ...odPolicy, expiryDate: e.target.value })}
+                      />
+                    </Field>
+                    <Field label="Policy Number">
+                      <Input
+                        value={odPolicy.policyNumber || ""}
+                        onChange={(e) => setOdPolicy({ ...odPolicy, policyNumber: e.target.value })}
+                      />
+                    </Field>
+                  </div>
+                  <div className="space-y-3">
+                    <div className="text-sm font-semibold text-primary mb-2">Third-Party (TP)</div>
+                    <Field label="Previous Insurer">
+                      <Input
+                        value={tpPolicy.insurer || ""}
+                        onChange={(e) => setTpPolicy({ ...tpPolicy, insurer: e.target.value })}
+                      />
+                    </Field>
+                    <Field label="Expiry Date">
+                      <Input
+                        type="date"
+                        value={tpPolicy.expiryDate || ""}
+                        onChange={(e) => setTpPolicy({ ...tpPolicy, expiryDate: e.target.value })}
+                      />
+                    </Field>
+                    <Field label="Policy Number">
+                      <Input
+                        value={tpPolicy.policyNumber || ""}
+                        onChange={(e) => setTpPolicy({ ...tpPolicy, policyNumber: e.target.value })}
+                      />
+                    </Field>
+                  </div>
+                </div>
+              )}
+              
+              {policyType === "third-party" && (
+                <div className="space-y-3">
+                  <Field label="Previous Insurer">
+                    <Input
+                      value={tpPolicy.insurer || ""}
+                      onChange={(e) => setTpPolicy({ ...tpPolicy, insurer: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Expiry Date">
+                    <Input
+                      type="date"
+                      value={tpPolicy.expiryDate || ""}
+                      onChange={(e) => setTpPolicy({ ...tpPolicy, expiryDate: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Policy Number">
+                    <Input
+                      value={tpPolicy.policyNumber || ""}
+                      onChange={(e) => setTpPolicy({ ...tpPolicy, policyNumber: e.target.value })}
+                    />
+                  </Field>
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* RIGHT COLUMN - Plan Summary (Sticky) */}
+          <div className="lg:col-span-1">
+            <div className="sticky top-20 space-y-6">
+              {/* PLAN SUMMARY */}
+              <section className="rounded-2xl border-2 border-primary/20 bg-gradient-to-br from-primary/5 via-card to-accent/5 backdrop-blur-sm p-6 shadow-xl">
+                <div className="flex items-center gap-2 mb-5">
+                  <div className="p-2 rounded-xl bg-gradient-to-br from-primary/20 to-accent/20">
+                    <Shield className="size-5 text-primary" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold">Plan Summary</h2>
+                    <p className="text-xs text-muted-foreground">Your selected coverage</p>
+                  </div>
+                </div>
+
+                {/* Insurer Card */}
+                <div className="mb-5 p-4 rounded-xl bg-card border border-border/50 shadow-sm">
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="relative">
+                      <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-accent/20 rounded-lg blur-sm" />
+                      <img
+                        src="/insurer-logo.jpg"
+                        alt={`${(data as any).plan?.insurer || "Insurer"} logo`}
+                        className="relative size-12 rounded-lg border-2 border-border/50"
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <div className="font-bold text-base">{(data as any).plan?.insurer || "ICICI Lombard"}</div>
+                      <div className="text-xs text-muted-foreground">{(data as any).plan?.planType || "Comprehensive"}</div>
+                    </div>
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="p-2 rounded-lg bg-muted/50">
+                      <div className="text-muted-foreground mb-0.5">IDV</div>
+                      <div className="font-semibold">₹{Number((data as any).plan?.idv || 0).toLocaleString()}</div>
+                    </div>
+                    <div className="p-2 rounded-lg bg-muted/50">
+                      <div className="text-muted-foreground mb-0.5">Garages</div>
+                      <div className="font-semibold">{Number((data as any).plan?.garages || 0).toLocaleString()}</div>
+                    </div>
+                  </div>
+                  
+                  <div className="mt-2 flex items-center gap-2 text-xs">
+                    <CheckCircle2 className="size-3.5 text-green-600" />
+                    <span className="text-green-600 font-semibold">{Number((data as any).plan?.settlementRatio || 95)}% Claim Settlement</span>
+                  </div>
+                </div>
+
+                {/* Price Breakdown */}
+                <div className="space-y-2.5 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Base Premium</span>
+                    <span className="font-medium">₹{price.base.toLocaleString()}</span>
+                  </div>
+                  {price.addons > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Add-ons</span>
+                      <span className="font-medium text-blue-600">+ ₹{price.addons.toLocaleString()}</span>
+                    </div>
+                  )}
+                  {price.ncb > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">NCB Discount</span>
+                      <span className="font-medium text-green-600">− ₹{price.ncb.toLocaleString()}</span>
+                    </div>
+                  )}
+                  {price.discount > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Special Discount</span>
+                      <span className="font-medium text-green-600">− ₹{price.discount.toLocaleString()}</span>
+                    </div>
+                  )}
+                  <div className="border-t border-border/50 pt-2.5 flex items-center justify-between">
+                    <span className="text-muted-foreground">Subtotal</span>
+                    <span className="font-medium">₹{price.subtotal.toLocaleString()}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">GST (18%)</span>
+                    <span className="font-medium">+ ₹{price.gst.toLocaleString()}</span>
+                  </div>
+                  <div className="border-t-2 border-primary/20 pt-3 flex items-center justify-between">
+                    <span className="font-bold">Total Amount</span>
+                    <span className="text-2xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+                      ₹{price.total.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Add-ons if any */}
+                {data.addons && data.addons.length > 0 && (
+                  <div className="mt-5">
+                    <button
+                      onClick={() => setShowAddons(!showAddons)}
+                      className="w-full flex items-center justify-between p-3 rounded-lg bg-primary/5 border border-primary/20 hover:bg-primary/10 transition-colors"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Shield className="size-4 text-primary" />
+                        <span className="text-sm font-semibold text-primary">
+                          Selected Add-ons ({data.addons.length})
+                        </span>
+                      </div>
+                      {showAddons ? (
+                        <ChevronUp className="size-4 text-primary" />
+                      ) : (
+                        <ChevronDown className="size-4 text-primary" />
+                      )}
+                    </button>
+                    
+                    {showAddons && (
+                      <div className="mt-2 space-y-2">
+                        {data.addons.map((addonKey: string, idx: number) => {
+                          const addon = ADDONS[addonKey]
+                          if (!addon) return null
+                          return (
+                            <div key={idx} className="flex items-center justify-between p-2 rounded-lg bg-muted/30 border border-border/50 animate-slide-up">
+                              <div className="flex-1">
+                                <div className="text-xs font-medium">{addon.name}</div>
+                                <div className="text-[10px] text-muted-foreground line-clamp-1">{addon.description}</div>
+                              </div>
+                              <div className="ml-2 text-xs font-bold text-primary">₹{addon.price}</div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+            </div>
+          </div>
+        </div>
+
+        {/* Sticky CTA at Bottom - Full Width */}
+        <div className="sticky bottom-0 mt-8 pb-6">
+          <div className="rounded-2xl border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-accent/5 p-6 md:p-8 shadow-lg backdrop-blur-sm">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+              <div className="flex-1 space-y-2">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="size-5 text-green-500" />
+                  <p className="font-semibold text-lg">Review Your Details</p>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Please ensure all information is accurate before proceeding to payment.
+                </p>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Shield className="size-3" />
+                  <span>Your data is encrypted and secure</span>
+                </div>
+              </div>
+              <div className="w-full md:w-auto">
+                <Button 
+                  size="lg"
+                  className="w-full md:w-auto h-11 shadow-glow font-bold text-base px-8" 
+                  onClick={handleContinue}
+                >
+                  Continue to Payment →
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  )
+}
+
+// Helper Component
+function Field({ label, children, required, className }: { label: string; children: React.ReactNode; required?: boolean; className?: string }) {
+  return (
+    <label className={`grid gap-1.5 ${className || ""}`}>
+      <span className="text-sm font-medium text-muted-foreground">
+        {label} {required && <span className="text-red-500">*</span>}
+      </span>
+      {children}
+    </label>
+  )
+}
+
