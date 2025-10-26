@@ -50,6 +50,11 @@
   --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
   --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
   --blur-glass: blur(12px);
+  
+  /* Static Background Colors for Depth */
+  --bg-subtle: oklch(0.99 0 0); /* Very light gray for light mode */
+  --bg-elevated: oklch(1 0 0); /* Pure white for elevated content */
+  --bg-section: oklch(0.985 0 0); /* Slightly off-white for section backgrounds */
 }
 
 .dark {
@@ -89,6 +94,11 @@
   
   /* Dark mode gradients - softer */
   --gradient-subtle: linear-gradient(180deg, oklch(0.18 0.01 240) 0%, oklch(0.20 0.01 240) 100%);
+  
+  /* Static Background Colors for Depth - Dark Mode */
+  --bg-subtle: oklch(0.16 0.01 240); /* Darker than background */
+  --bg-elevated: oklch(0.22 0.01 240); /* Elevated elements */
+  --bg-section: oklch(0.19 0.01 240); /* Section backgrounds */
 }
 
 @theme inline {
@@ -147,6 +157,29 @@
   html {
     scroll-behavior: smooth;
   }
+  
+  /* Background color utilities for visual depth */
+  .bg-subtle {
+    background-color: var(--bg-subtle);
+  }
+  
+  .bg-elevated {
+    background-color: var(--bg-elevated);
+  }
+  
+  .bg-section {
+    background-color: var(--bg-section);
+  }
+  
+  /* Hide scrollbar utility */
+  .scrollbar-hide {
+    -ms-overflow-style: none;  /* IE and Edge */
+    scrollbar-width: none;  /* Firefox */
+  }
+  
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;  /* Chrome, Safari and Opera */
+  }
 }
 
 /* Modern utility classes */
@@ -190,6 +223,10 @@
     animation: scaleIn 0.4s ease-out forwards;
   }
   
+  .animate-slide-right {
+    animation: slideRight 0.5s ease-out forwards;
+  }
+  
   .hover-lift {
     transition: transform 0.2s ease, box-shadow 0.2s ease;
   }
@@ -217,6 +254,15 @@
   .dark .pattern-grid {
     background-image: linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
                       linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  }
+  
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
   }
 }
 
@@ -258,5 +304,16 @@
   }
   100% {
     background-position: 1000px 0;
+  }
+}
+
+@keyframes slideRight {
+  from {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
   }
 }

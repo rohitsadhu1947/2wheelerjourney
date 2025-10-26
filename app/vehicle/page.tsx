@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useState, useEffect } from "react"
 import { VehicleSearch } from "@/components/vehicle-search"
 import { VehicleDetails } from "@/components/vehicle-details"
+import { BackgroundIllustration } from "@/components/background-illustration"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Shield } from "lucide-react"
@@ -69,6 +70,9 @@ export default function VehiclePage() {
     <main className="min-h-[100svh] relative overflow-hidden">
       {/* Background Pattern */}
       <div className="absolute inset-0 pattern-dots opacity-30 pointer-events-none" />
+      
+      {/* Background Illustrations */}
+      <BackgroundIllustration variant="vehicle" />
       
       <header className="relative border-b backdrop-blur-md bg-background/80 sticky top-0 z-50 shadow-sm">
         <div className="mx-auto max-w-screen-xl px-4 py-4 flex items-center justify-between">

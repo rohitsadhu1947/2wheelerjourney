@@ -38,7 +38,7 @@ const DEFAULT_ADDONS: Addon[] = [
   },
   {
     key: "theft-r",
-    name: "Theft Return to Invoice",
+    name: "Return to Invoice",
     price: 799,
     category: "theft",
     description: "Get invoice value in case of total loss/theft.",
@@ -49,6 +49,55 @@ const DEFAULT_ADDONS: Addon[] = [
     price: 299,
     category: "personal",
     description: "Personal accident cover for owner-driver.",
+  },
+  {
+    key: "roadside",
+    name: "Roadside Assistance",
+    price: 399,
+    category: "personal",
+    description: "24x7 roadside assistance and towing.",
+  },
+  {
+    key: "key-replace",
+    name: "Key Replacement",
+    price: 149,
+    category: "theft",
+    description: "Coverage for lost or stolen keys.",
+  },
+  {
+    key: "tyre-protect",
+    name: "Tyre Protection",
+    price: 249,
+    category: "collision",
+    description: "Covers damage to tyres and rims.",
+  },
+  {
+    key: "ncb-protect",
+    name: "NCB Protection",
+    price: 349,
+    category: "personal",
+    description: "Protects your No Claim Bonus on claims.",
+  },
+  {
+    key: "passenger-cover",
+    name: "Passenger Cover",
+    price: 199,
+    category: "personal",
+    description: "Personal accident cover for passengers.",
+  },
+  {
+    key: "daily-allowance",
+    name: "Daily Allowance",
+    price: 299,
+    category: "personal",
+    description: "Daily cash allowance during repairs.",
+  },
+  {
+    key: "windscreen",
+    name: "Windscreen Protection",
+    price: 179,
+    category: "collision",
+    description: "Covers windscreen and glass damage.",
   },
 ]
 
@@ -82,17 +131,19 @@ export function AddonsPanel({
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="outline">
-          Customize Coverage
-          {current.length > 0 && <Badge className="ml-2">{current.length}</Badge>}
+        <Button variant="outline" className="h-auto flex-col items-start justify-start p-3 rounded-xl border-border bg-elevated shadow-sm hover:bg-accent/50">
+          <div className="text-sm font-bold mb-1 w-full text-left">Customize Coverage</div>
+          <div className="text-xs text-muted-foreground text-left">
+            {current.length > 0 ? `${current.length} selected` : 'Tap to select'}
+          </div>
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" className="w-full sm:w-[460px] grid grid-rows-[auto_1fr_auto]">
-        <SheetHeader>
+      <SheetContent side="right" className="w-full sm:w-[460px] grid grid-rows-[auto_1fr_auto] p-4 sm:p-6">
+        <SheetHeader className="pb-4">
           <SheetTitle>Customize Coverage</SheetTitle>
         </SheetHeader>
 
-        <div className="py-4 grid gap-4 overflow-y-auto pr-1">
+        <div className="grid gap-4 overflow-y-auto pr-1 items-start">
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant={filter === "all" ? "default" : "secondary"} onClick={() => setFilter("all")}>
               All
@@ -124,7 +175,7 @@ export function AddonsPanel({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {BUNDLES.map((b) => (
+            {/* {BUNDLES.map((b) => (
               <Button
                 key={b.label}
                 size="sm"
@@ -137,7 +188,7 @@ export function AddonsPanel({
               >
                 {b.label}
               </Button>
-            ))}
+            ))} */}
             {current.length > 0 && (
               <Button size="sm" variant="outline" onClick={() => setCurrent([])}>
                 Clear
@@ -145,16 +196,16 @@ export function AddonsPanel({
             )}
           </div>
 
-          <div className="grid gap-4">
+          <div className="grid gap-3">
             {visible.map((a) => (
               <div key={a.key} className="rounded-lg border p-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-start justify-between gap-3">
                   <div className="flex-1">
-                    <div className="font-medium">{a.name}</div>
-                    <div className="text-xs text-muted-foreground">{a.description}</div>
-                    <div className="text-xs text-muted-foreground capitalize mt-1">
-                      <Badge variant="secondary" className="text-[10px] px-1.5 py-0">{a.category}</Badge>
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="font-medium text-sm">{a.name}</span>
+                      <span className="text-sm font-bold text-primary">₹{a.price}</span>
                     </div>
+                    <div className="text-xs text-muted-foreground">{a.description}</div>
                   </div>
                   <Switch
                     checked={current.includes(a.key)}
@@ -182,9 +233,11 @@ export function AddonsPanel({
 export function AddonsSidebar({
   selected,
   onChange,
+  idvComponent,
 }: {
   selected: string[]
   onChange: (keys: string[]) => void
+  idvComponent?: React.ReactNode
 }) {
   const [filter, setFilter] = useState<"all" | Addon["category"]>("all")
 
@@ -194,8 +247,18 @@ export function AddonsSidebar({
     onChange(selected.includes(key) ? selected.filter((x) => x !== key) : [...selected, key])
 
   return (
-    <aside className="sticky top-16 grid gap-3 rounded-xl border p-4 h-fit">
-      <div className="text-sm font-semibold">Customize Coverage</div>
+    <aside className="sticky top-16 space-y-3 h-fit">
+      {/* IDV Adjustment (if provided) */}
+      {idvComponent && (
+        <div className="rounded-xl border border-border bg-elevated shadow-sm p-4">
+          <div className="text-base font-bold mb-3">Vehicle Value</div>
+          {idvComponent}
+        </div>
+      )}
+      
+      {/* Addons Section */}
+      <div className="rounded-xl border border-border bg-elevated shadow-sm p-4">
+        <div className="text-base font-bold mb-3">Customize Coverage</div>
       {/* <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant={filter === "all" ? "default" : "secondary"} onClick={() => setFilter("all")}>
           All
@@ -225,7 +288,7 @@ export function AddonsSidebar({
           Personal
         </Button>
       </div> */}
-      <div className="flex flex-wrap gap-2">
+      {/* <div className="flex flex-wrap gap-2">
         {BUNDLES.map((b) => (
           <Button
             key={b.label}
@@ -237,40 +300,41 @@ export function AddonsSidebar({
             {b.label}
           </Button>
         ))}
-      </div>
-      <div className="grid gap-3 max-h-[50svh] overflow-y-auto pr-1">
+      </div> */}
+        <div className="grid gap-2.5 max-h-[50svh] overflow-y-auto pr-1">
         {list.map((a) => (
-          <label key={a.key} className="flex items-start gap-3 rounded-lg border p-3 cursor-pointer hover:bg-muted/30 transition-colors">
+          <label key={a.key} className="flex items-start gap-2.5 rounded-lg border p-2.5 cursor-pointer hover:bg-muted/30 transition-colors">
             <input
               type="checkbox"
-              className="mt-1"
+              className="mt-0.5"
               checked={selected.includes(a.key)}
               aria-label={`Toggle ${a.name}`}
               onChange={() => toggle(a.key)}
             />
             <div className="flex-1">
-              <div className="font-medium">{a.name}</div>
-              <div className="text-xs text-muted-foreground mt-1">{a.description}</div>
-              <div className="mt-2">
-                <Badge variant="secondary" className="text-[10px] px-1.5 py-0 capitalize">{a.category}</Badge>
+              <div className="flex items-center gap-2 mb-0.5">
+                <span className="text-sm font-medium">{a.name}</span>
+                <span className="text-sm font-bold text-primary">₹{a.price}</span>
               </div>
+              <div className="text-[11px] text-muted-foreground">{a.description}</div>
             </div>
           </label>
         ))}
-      </div>
-      <div className="mt-2 p-3 rounded-lg bg-muted/30 text-sm">
-        <div className="flex items-center justify-between">
-          <span className="text-muted-foreground">Selected add-ons:</span>
-          <span className="font-semibold">{selected.length}</span>
         </div>
-        <div className="text-xs text-muted-foreground mt-1">
-          * Pricing varies by insurer
+        <div className="mt-2 p-3 rounded-lg bg-muted/30 text-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-muted-foreground">Selected add-ons:</span>
+            <span className="font-semibold">{selected.length}</span>
+          </div>
+          <div className="text-xs text-muted-foreground mt-1">
+            * Pricing varies by insurer
+          </div>
         </div>
-      </div>
-      <div className="flex gap-2">
-        <Button className="flex-1" onClick={() => onChange([])} variant="outline" size="sm">
-          Clear All
-        </Button>
+        <div className="flex gap-2">
+          <Button className="flex-1" onClick={() => onChange([])} variant="outline" size="sm">
+            Clear All
+          </Button>
+        </div>
       </div>
     </aside>
   )

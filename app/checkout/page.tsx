@@ -5,6 +5,7 @@ import type { Plan } from "@/components/plan-card"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { BackgroundIllustration } from "@/components/background-illustration"
 import Link from "next/link"
 
 type StoredPlan = Plan
@@ -47,8 +48,11 @@ export default function CheckoutPage() {
   }
 
   return (
-    <main className="min-h-[100svh]">
-      <header className="border-b">
+    <main className="min-h-[100svh] relative overflow-hidden">
+      {/* Background Illustrations */}
+      <BackgroundIllustration variant="checkout" />
+      
+      <header className="relative border-b backdrop-blur-md bg-background/80">
         <div className="mx-auto max-w-screen-xl px-4 py-4 flex items-center justify-between">
           <Link href="/" className="font-semibold">
             SureDrive

@@ -19,11 +19,9 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className="scroll-smooth">
-      <head>
-        <ThemeScript />
-      </head>
+    <html lang="en" className="scroll-smooth" suppressHydrationWarning>
       <body className={`font-sans ${GeistSans.variable} ${GeistMono.variable} antialiased`} suppressHydrationWarning>
+        <ThemeScript />
         <ThemeConfigProvider>
           {children}
           <ThemeCustomizer />

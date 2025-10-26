@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { BackgroundIllustration } from "@/components/background-illustration"
 import { Shield, Download, CheckCircle2, Home, FileText, Car, Calendar, CreditCard } from "lucide-react"
 
 type PolicyData = {
@@ -82,6 +83,9 @@ export default function PolicyPage() {
     <main className="min-h-screen relative overflow-hidden bg-gradient-to-br from-green-50/50 via-background to-primary/5">
       {/* Background Pattern */}
       <div className="absolute inset-0 pattern-dots opacity-20 pointer-events-none" />
+      
+      {/* Background Illustrations */}
+      <BackgroundIllustration variant="policy" />
 
       {/* Success Banner */}
       <div className="relative border-b bg-gradient-to-r from-green-500 to-green-600 text-white">

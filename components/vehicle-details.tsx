@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Pencil, Save, XCircle, AlertTriangle, Shield } from "lucide-react"
+import { Pencil, Save, XCircle, AlertTriangle, Shield, CheckCircle2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 type Vehicle = {
@@ -83,7 +83,7 @@ export function VehicleDetails({ vehicle: initial }: { vehicle: Vehicle }) {
     <>
       <div className="grid gap-6 animate-slide-up">
         {/* Registration Details */}
-        <Card className="hover-lift">
+        <Card >
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-xl">Registration Details</CardTitle>
             <div className="flex items-center gap-3">
@@ -138,7 +138,7 @@ export function VehicleDetails({ vehicle: initial }: { vehicle: Vehicle }) {
         </Card>
 
         {/* Vehicle Specs */}
-        <Card className="hover-lift">
+        <Card >
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-xl">Vehicle Specifications</CardTitle>
             {editSpec ? (
@@ -197,7 +197,7 @@ export function VehicleDetails({ vehicle: initial }: { vehicle: Vehicle }) {
         </Card>
 
         {/* Insurance History */}
-        <Card className="hover-lift">
+        <Card >
           <CardHeader>
             <CardTitle className="text-xl">Insurance History</CardTitle>
           </CardHeader>
@@ -255,17 +255,34 @@ export function VehicleDetails({ vehicle: initial }: { vehicle: Vehicle }) {
       </div>
 
       {/* Sticky CTA */}
-      <div className="sticky bottom-0 mt-8 border-t-2 border-primary/20 glass shadow-xl">
-        <div className="mx-auto max-w-screen-xl px-4 py-5">
-          <Button size="lg" className="w-full shadow-glow font-bold text-base" asChild>
-            <a href="/plans" aria-label={ctaLabel}>
-              {ctaLabel} →
-            </a>
-          </Button>
-          <p className="text-xs text-center text-muted-foreground mt-3 flex items-center justify-center gap-2">
-            <Shield className="size-3" />
-            <span>Secure checkout with trusted insurance providers</span>
-          </p>
+      <div className="sticky bottom-0 mt-8 pb-6">
+        <div className="rounded-2xl border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-accent/5 p-6 md:p-8 shadow-lg backdrop-blur-sm">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="flex-1 space-y-2">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="size-5 text-green-500" />
+                <p className="font-semibold text-lg">Ready to View Your Quotes</p>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Compare plans from top insurers and find the perfect coverage for your vehicle.
+              </p>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Shield className="size-3" />
+                <span>Secure checkout with trusted insurance providers</span>
+              </div>
+            </div>
+            <div className="w-full md:w-auto">
+              <Button 
+                size="lg"
+                className="w-full md:w-auto h-11 shadow-glow font-bold text-base px-8" 
+                asChild
+              >
+                <a href="/plans" aria-label={ctaLabel}>
+                  {ctaLabel} →
+                </a>
+              </Button>
+            </div>
+          </div>
         </div>
       </div>
     </>
