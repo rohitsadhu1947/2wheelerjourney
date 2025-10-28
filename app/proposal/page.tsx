@@ -7,8 +7,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { BackgroundIllustration } from "@/components/background-illustration"
-import { Shield, CheckCircle2, User, Car, FileText, ArrowRight, AlertCircle, ChevronDown, ChevronUp, CalendarIcon } from "lucide-react"
+import { Shield, CheckCircle2, User, Car, FileText, ArrowRight, AlertCircle, ChevronDown, ChevronUp, CalendarIcon, Edit2, Save, X, Lock } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
+import { RazorpayPopup } from "@/components/razorpay-popup"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
@@ -89,6 +90,8 @@ export default function ProposalPage() {
   const [showAddons, setShowAddons] = useState(false)
   const [step, setStep] = useState<"basic" | "complete">("basic")
   const [isLoadingCustomer, setIsLoadingCustomer] = useState(false)
+  const [showRazorpay, setShowRazorpay] = useState(false)
+  const [isEditingVehicle, setIsEditingVehicle] = useState(false)
 
   useEffect(() => {
     try {
@@ -215,6 +218,21 @@ export default function ProposalPage() {
     }
   }
 
+  function saveVehicleEdits() {
+    if (!data) return
+    const next: CheckoutPayload = {
+      ...data,
+      vehicle,
+    }
+    try {
+      localStorage.setItem("selectedCheckout", JSON.stringify(next))
+      setData(next)
+      setIsEditingVehicle(false)
+    } catch {
+      alert("Failed to save vehicle details. Please try again.")
+    }
+  }
+
   function handleContinue() {
     if (!data) return
 
@@ -244,7 +262,8 @@ export default function ProposalPage() {
     }
     try {
       localStorage.setItem("selectedCheckout", JSON.stringify(next))
-      router.push("/payment")
+      setData(next)
+      setShowRazorpay(true)
     } catch (error) {
       alert("Failed to save data. Please try again.")
     }
@@ -496,68 +515,114 @@ export default function ProposalPage() {
 
             {/* VEHICLE DETAILS */}
             <section className="rounded-2xl border border-border/50 bg-card backdrop-blur-sm p-6 shadow-lg">
-              <div className="flex items-center gap-3 mb-5">
-                <div className="p-2 rounded-xl bg-blue-500/10">
-                  <Car className="size-5 text-blue-600" />
+              <div className="flex items-center justify-between mb-5">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-xl bg-blue-500/10">
+                    <Car className="size-5 text-blue-600" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold">Vehicle Details</h2>
+                    <p className="text-xs text-muted-foreground">Registered vehicle information</p>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="text-lg font-bold">Vehicle Details</h2>
-                  <p className="text-xs text-muted-foreground">Registered vehicle information</p>
-                </div>
+                {!isEditingVehicle ? (
+                  <Button variant="outline" size="sm" onClick={() => setIsEditingVehicle(true)} className="gap-2">
+                    <Edit2 className="size-3.5" />
+                    Edit
+                  </Button>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={saveVehicleEdits}
+                      className="gap-1.5"
+                    >
+                      <Save className="size-3.5" />
+                      Save
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => {
+                      if (data.vehicle) {
+                        setVehicle(data.vehicle)
+                      }
+                      setIsEditingVehicle(false)
+                    }}>
+                      <X className="size-4" />
+                    </Button>
+                  </div>
+                )}
               </div>
 
-              <div className="grid md:grid-cols-3 gap-4">
-                <Field label="Registration Number" required className="md:col-span-3">
-                  <Input
-                    placeholder="KA01AB1234"
-                    value={vehicle.regNumber || ""}
-                    onChange={(e) => setVehicle({ ...vehicle, regNumber: e.target.value.toUpperCase() })}
-                  />
-                </Field>
-                <Field label="Make" required>
-                  <Input
-                    placeholder="Honda"
-                    value={vehicle.make || ""}
-                    onChange={(e) => setVehicle({ ...vehicle, make: e.target.value })}
-                  />
-                </Field>
-                <Field label="Model" required>
-                  <Input
-                    placeholder="City"
-                    value={vehicle.model || ""}
-                    onChange={(e) => setVehicle({ ...vehicle, model: e.target.value })}
-                  />
-                </Field>
-                <Field label="Year" required>
-                  <Input
-                    placeholder="2019"
-                    value={vehicle.year || ""}
-                    onChange={(e) => setVehicle({ ...vehicle, year: e.target.value })}
-                    maxLength={4}
-                  />
-                </Field>
-                <Field label="Variant" className="md:col-span-3">
-                  <Input
-                    placeholder="VX CVT"
-                    value={vehicle.variant || ""}
-                    onChange={(e) => setVehicle({ ...vehicle, variant: e.target.value })}
-                  />
-                </Field>
-                <Field label="Engine Number" required>
-                  <Input
-                    placeholder="HN45678912"
-                    value={vehicle.engineNumber || ""}
-                    onChange={(e) => setVehicle({ ...vehicle, engineNumber: e.target.value.toUpperCase() })}
-                  />
-                </Field>
-                <Field label="Chassis Number" required className="md:col-span-2">
-                  <Input
-                    placeholder="MA3EW51S08C123456"
-                    value={vehicle.chassisNumber || ""}
-                    onChange={(e) => setVehicle({ ...vehicle, chassisNumber: e.target.value.toUpperCase() })}
-                  />
-                </Field>
-              </div>
+              {!isEditingVehicle ? (
+                <>
+                  <div className="grid md:grid-cols-3 gap-4">
+                    <InfoField label="Registration" value={vehicle.regNumber} primary className="md:col-span-3" />
+                    <InfoField label="Make" value={vehicle.make} />
+                    <InfoField label="Model" value={vehicle.model} />
+                    <InfoField label="Year" value={vehicle.year} />
+                    <InfoField label="Variant" value={vehicle.variant} className="md:col-span-3" />
+                    <InfoField label="Engine Number" value={vehicle.engineNumber} />
+                    <InfoField label="Chassis Number" value={vehicle.chassisNumber} className="md:col-span-2" />
+                  </div>
+                  <p className="mt-4 text-xs text-muted-foreground flex items-center gap-2">
+                    <Lock className="size-3" />
+                    Vehicle details are verified from RTO records
+                  </p>
+                </>
+              ) : (
+                <div className="grid md:grid-cols-3 gap-4">
+                  <Field label="Registration Number" required className="md:col-span-3">
+                    <Input
+                      placeholder="KA01AB1234"
+                      value={vehicle.regNumber || ""}
+                      onChange={(e) => setVehicle({ ...vehicle, regNumber: e.target.value.toUpperCase() })}
+                    />
+                  </Field>
+                  <Field label="Make" required>
+                    <Input
+                      placeholder="Honda"
+                      value={vehicle.make || ""}
+                      onChange={(e) => setVehicle({ ...vehicle, make: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Model" required>
+                    <Input
+                      placeholder="City"
+                      value={vehicle.model || ""}
+                      onChange={(e) => setVehicle({ ...vehicle, model: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Year" required>
+                    <Input
+                      placeholder="2019"
+                      value={vehicle.year || ""}
+                      onChange={(e) => setVehicle({ ...vehicle, year: e.target.value })}
+                      maxLength={4}
+                    />
+                  </Field>
+                  <Field label="Variant" className="md:col-span-3">
+                    <Input
+                      placeholder="VX CVT"
+                      value={vehicle.variant || ""}
+                      onChange={(e) => setVehicle({ ...vehicle, variant: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Engine Number" required>
+                    <Input
+                      placeholder="HN45678912"
+                      value={vehicle.engineNumber || ""}
+                      onChange={(e) => setVehicle({ ...vehicle, engineNumber: e.target.value.toUpperCase() })}
+                    />
+                  </Field>
+                  <Field label="Chassis Number" required className="md:col-span-2">
+                    <Input
+                      placeholder="MA3EW51S08C123456"
+                      value={vehicle.chassisNumber || ""}
+                      onChange={(e) => setVehicle({ ...vehicle, chassisNumber: e.target.value.toUpperCase() })}
+                    />
+                  </Field>
+                </div>
+              )}
             </section>
 
             {/* PREVIOUS POLICY */}
@@ -888,7 +953,7 @@ export default function ProposalPage() {
                     className="w-full md:w-auto h-11 shadow-glow font-bold text-base px-8" 
                     onClick={handleContinue}
                   >
-                    Continue to Payment →
+                    Proceed to Payment →
                   </Button>
                 </div>
             </div>
@@ -897,11 +962,19 @@ export default function ProposalPage() {
         </>
         )}
       </div>
+
+      {/* Razorpay Payment Popup */}
+      <RazorpayPopup
+        open={showRazorpay}
+        onOpenChange={setShowRazorpay}
+        amount={price.total}
+        planName={(data as any)?.plan?.insurer || "Insurance Plan"}
+      />
     </main>
   )
 }
 
-// Helper Component
+// Helper Components
 function Field({ label, children, required, className }: { label: string; children: React.ReactNode; required?: boolean; className?: string }) {
   return (
     <label className={`grid gap-1.5 ${className || ""}`}>
@@ -910,6 +983,19 @@ function Field({ label, children, required, className }: { label: string; childr
       </span>
       {children}
     </label>
+  )
+}
+
+function InfoField({ label, value, primary, className }: { label: string; value?: string; primary?: boolean; className?: string }) {
+  return (
+    <div className={`${className || ""}`}>
+      <div className="text-xs text-muted-foreground mb-1">
+        <span>{label}</span>
+      </div>
+      <div className={`${primary ? "text-base font-bold" : "text-sm font-medium"}`}>
+        {value || "—"}
+      </div>
+    </div>
   )
 }
 
