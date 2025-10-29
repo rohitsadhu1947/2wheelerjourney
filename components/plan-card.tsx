@@ -13,7 +13,8 @@ import {
   DialogDescription,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { ADDONS } from "@/components/addons-panel"
+import { Switch } from "@/components/ui/switch"
+import { getCoverageInfo, extractUserSelectableCoverages } from "@/lib/utils/coverage"
 
 import { Shield, Check, X, Info, ChevronDown } from "lucide-react"
 
@@ -44,6 +45,44 @@ export type Plan = {
     gst: number
     total: number
   }
+  // API response fields
+  quotePlanId?: number
+  insurerCode?: string
+  inspectionRequired?: boolean
+  idvRange?: {
+    min: number
+    max: number
+    default: number
+  }
+  premiumBreakup?: {
+    basicODPremium?: number
+    basicTPPremium?: number
+    netTPPremium?: number
+    netODPremium?: number
+    noClaimBonus?: number
+    ncbPercentage?: number
+    gst?: number
+    breakInLoading?: number
+    payUDiscount?: number
+    notes?: string
+    coverages?: Array<{
+      coverageCode: string
+      coverageAmount: number
+      coverageValue: string
+    }>
+  }
+  // Calculated premium details (for dynamic pricing)
+  calculatedPremium?: {
+    basePremium: number
+    coveragesTotal: number
+    subtotal: number
+    gst: number
+    total: number
+  }
+  // Applicable coverages from global selection that this insurer supports
+  applicableCoverages?: string[]
+  // Selected coverages (for comparison and display)
+  selectedCoverages?: string[]
 }
 
 // Insurer logo mapping - Using CloudFront CDN URLs
@@ -56,23 +95,57 @@ const INSURER_LOGOS: Record<string, string> = {
   "Tata AIG": "https://d31gd4xu0lbu1j.cloudfront.net/companyLogos/22_TATA_AIG.png",
 }
 
+// Helper to format coverage code to readable name
+const formatCoverageName = (code: string): string => {
+  const mapping: Record<string, string> = {
+    'roadsideAssistance': 'Roadside Assistance',
+    'consumable': 'Consumables',
+    'tyreProtection': 'Tyre Protection',
+    'rimProtection': 'Rim Protection',
+    'invoiceCover': 'Invoice Cover',
+    'engineProtection': 'Engine Protection',
+    'zeroDep': 'Zero Depreciation',
+    'lossOfPersonalBelongings': 'Loss of Personal Belongings',
+    'PACover': 'Personal Accident Cover',
+    'llPaidDriver': 'Legal Liability - Paid Driver',
+    'unnamedPaidDriver': 'Unnamed Paid Driver',
+    'electricalAccessories': 'Electrical Accessories',
+    'nonElectricalAccessories': 'Non-Electrical Accessories',
+    'externalBiFuelKit': 'External Bi-Fuel Kit',
+    'PACoverUnnamedPassengers': 'PA Cover - Unnamed Passengers',
+    'llemployee': 'Legal Liability - Employee',
+    'tppd': 'Third Party Property Damage',
+  }
+  return mapping[code] || code.replace(/([A-Z])/g, ' $1').trim()
+}
+
 export function PlanCard({
   plan,
   checked,
   onToggle,
   onView,
   onBuy,
-  appliedAddons = [],
+  selectedCoverages = [],
+  globalCoverages = [],
 }: {
   plan: Plan
   checked: boolean
   onToggle: (id: string) => void
   onView: (id: string) => void
   onBuy: (id: string) => void
-  appliedAddons?: string[]
+  selectedCoverages?: string[] // Applicable coverages for this insurer
+  globalCoverages?: string[] // All globally selected coverages
 }) {
   const perMonth = Math.max(1, Math.round(plan.price / 12))
   const logoUrl = INSURER_LOGOS[plan.insurer] || "/insurer-logo.jpg"
+  
+  // Count number of applicable coverages from global selection
+  const coveragesCount = selectedCoverages.length
+  
+  // Count coverages NOT supported by this insurer but selected globally
+  const unsupportedCount = globalCoverages.filter(code => 
+    !selectedCoverages.includes(code)
+  ).length
   
   return (
     <>
@@ -118,11 +191,13 @@ export function PlanCard({
               <div>
                 <div className="text-[10px] text-muted-foreground mb-0.5">Premium</div>
                 <div className="text-lg font-bold leading-tight">₹{plan.price.toLocaleString()}</div>
+                {plan.premiumBreakup?.ncbPercentage && plan.premiumBreakup.ncbPercentage > 0 && (
+                  <div className="text-[9px] text-green-600 font-medium mt-0.5">
+                    {plan.premiumBreakup.ncbPercentage}% NCB Applied
               </div>
-              <div className="text-right">
-                <div className="text-[9px] text-muted-foreground">or</div>
-                <div className="text-xs font-semibold text-primary">₹{perMonth}/mo</div>
+                )}
               </div>
+
             </div>
           </div>
 
@@ -139,11 +214,11 @@ export function PlanCard({
           </div>
 
           {/* Add-ons Badge */}
-          {appliedAddons.length > 0 && (
+          {coveragesCount > 0 && (
             <div className="flex items-center gap-1 px-2 py-1.5 rounded-md bg-green-500/5 border border-green-500/20">
               <Shield className="size-3 text-green-600 flex-shrink-0" />
               <span className="text-[10px] text-green-700 dark:text-green-400 font-medium">
-                {appliedAddons.length} Add-on{appliedAddons.length > 1 ? 's' : ''} included
+                {coveragesCount} Add-on{coveragesCount > 1 ? 's' : ''} selected
               </span>
             </div>
           )}
@@ -186,7 +261,7 @@ export function PlanCard({
                       <div className="text-lg font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
                         ₹{plan.price.toLocaleString()}
                       </div>
-                      <div className="text-xs text-muted-foreground mt-1">≈ ₹{perMonth.toLocaleString()}/mo</div>
+                     
                     </div>
                     <div className="rounded-lg border border-border/50 bg-muted/20 p-3">
                       <div className="text-xs text-muted-foreground mb-1">IDV (Insured Value)</div>
@@ -214,36 +289,131 @@ export function PlanCard({
                     </div>
                   </div>
 
-                  {/* Add-ons Section - Full List */}
-                  {appliedAddons.length > 0 && (
+                  {/* Premium Breakdown */}
+                  {plan.calculatedPremium && (
+                    <div className="rounded-lg border border-border/50 bg-card p-4">
+                      <div className="text-sm font-semibold mb-3">Premium Breakdown</div>
+                      <div className="space-y-2.5">
+                        {/* Base Premium */}
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground">Base Premium</span>
+                          <span className="font-semibold">₹{plan.calculatedPremium.basePremium.toLocaleString()}</span>
+                        </div>
+                        
+                        {/* NCB Discount if applicable */}
+                        {plan.premiumBreakup?.noClaimBonus && plan.premiumBreakup.noClaimBonus < 0 && (
+                          <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground flex items-center gap-1">
+                              NCB Discount
+                              {plan.premiumBreakup.ncbPercentage && (
+                                <span className="text-xs">({plan.premiumBreakup.ncbPercentage}%)</span>
+                              )}
+                            </span>
+                            <span className="font-semibold text-green-600">
+                              ₹{Math.abs(plan.premiumBreakup.noClaimBonus).toLocaleString()}
+                            </span>
+                          </div>
+                        )}
+                        
+                        {/* Add-ons Total */}
+                        {plan.calculatedPremium.coveragesTotal > 0 && (
+                          <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground">
+                              Add-ons ({selectedCoverages.length} selected)
+                            </span>
+                            <span className="font-semibold text-primary">
+                              +₹{plan.calculatedPremium.coveragesTotal.toLocaleString()}
+                            </span>
+                          </div>
+                        )}
+                        
+                        {/* Divider */}
+                        <div className="border-t border-border/50 my-2"></div>
+                        
+                        {/* Subtotal */}
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground">Subtotal</span>
+                          <span className="font-semibold">₹{plan.calculatedPremium.subtotal.toLocaleString()}</span>
+                        </div>
+                        
+                        {/* GST */}
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground">GST (18%)</span>
+                          <span className="font-semibold">₹{plan.calculatedPremium.gst.toLocaleString()}</span>
+                        </div>
+                        
+                        {/* Total */}
+                        <div className="border-t-2 border-border/50 pt-2 mt-2">
+                          <div className="flex justify-between">
+                            <span className="font-bold text-base">Total Premium</span>
+                            <span className="font-bold text-base bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+                              ₹{plan.calculatedPremium.total.toLocaleString()}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Coverage/Add-ons Section - Show only applicable coverages from global selection */}
+                  {plan.premiumBreakup?.coverages && selectedCoverages.length > 0 && (
                     <div className="rounded-lg border border-primary/20 bg-primary/5 p-4">
-                      <div className="flex items-center gap-2 mb-3">
+                      <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center gap-2">
                         <Shield className="size-4 text-primary" />
                         <span className="text-sm font-semibold text-primary">
-                          {appliedAddons.length} Add-on{appliedAddons.length > 1 ? 's' : ''} Included
+                            Selected Add-ons (Supported)
+                          </span>
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {selectedCoverages.length} included
                         </span>
                       </div>
-                      <div className="grid gap-2">
-                        {appliedAddons.map((addonKey) => {
-                          const addon = ADDONS[addonKey]
-                          if (!addon) return null
+                      
+                      {/* Show applicable coverages */}
+                      <div className="grid gap-2 max-h-[300px] overflow-y-auto pr-1">
+                        {plan.premiumBreakup.coverages
+                          .filter(c => selectedCoverages.includes(c.coverageCode))
+                          .map((coverage) => {
+                            const coverageInfo = getCoverageInfo(coverage.coverageCode)
+                            
                           return (
                             <div 
-                              key={addonKey} 
-                              className="flex items-start gap-2 p-2 rounded-lg bg-background/50 border border-primary/20"
+                                key={coverage.coverageCode} 
+                                className="flex items-start gap-2 p-2.5 rounded-lg border bg-primary/10 border-primary/30"
                             >
                               <Check className="size-4 text-primary mt-0.5 flex-shrink-0" />
                               <div className="flex-1 min-w-0">
-                                <div className="font-medium text-sm text-foreground">{addon.name}</div>
-                                <div className="text-xs text-muted-foreground mt-0.5">{addon.description}</div>
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <span className="font-medium text-sm text-foreground">
+                                      {coverageInfo?.name || coverage.coverageCode}
+                                    </span>
+                                    <span className="text-xs font-semibold text-primary">
+                                      +₹{coverage.coverageAmount}
+                                    </span>
+                                  </div>
+                                  {coverageInfo?.description && (
+                                    <div className="text-xs text-muted-foreground">
+                                      {coverageInfo.description}
                               </div>
-                              <div className="text-xs font-semibold text-primary flex-shrink-0">
-                                +₹{addon.price}
+                                  )}
                               </div>
                             </div>
                           )
                         })}
                       </div>
+                      
+                      {/* Show unsupported coverages warning if any */}
+                      {unsupportedCount > 0 && (
+                        <div className="mt-3 p-2.5 rounded-lg bg-orange-500/10 border border-orange-500/20">
+                          <div className="flex items-start gap-2">
+                            <Info className="size-4 text-orange-600 mt-0.5 flex-shrink-0" />
+                            <div className="text-xs text-orange-700 dark:text-orange-400">
+                              {unsupportedCount} selected add-on{unsupportedCount > 1 ? 's are' : ' is'} not supported by this insurer
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                   
@@ -306,6 +476,11 @@ export function PlanCard({
             <div className="text-lg font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
               ₹{plan.price.toLocaleString()}
             </div>
+            {plan.premiumBreakup?.ncbPercentage && plan.premiumBreakup.ncbPercentage > 0 && (
+              <div className="text-[9px] text-green-600 font-medium mt-1">
+                {plan.premiumBreakup.ncbPercentage}% NCB
+              </div>
+            )}
           </div>
 
           {/* Details Grid */}
@@ -321,11 +496,11 @@ export function PlanCard({
           </div>
 
           {/* Add-ons - Simple count with visual indicator */}
-          {appliedAddons.length > 0 && (
+          {coveragesCount > 0 && (
             <div className="flex items-center justify-center gap-1 px-2 py-1 rounded-lg bg-primary/5 border border-primary/20">
               <Shield className="size-3 text-primary" />
               <span className="text-xs font-semibold text-primary">
-                {appliedAddons.length} Add-on{appliedAddons.length > 1 ? 's' : ''} included
+                {coveragesCount} Add-on{coveragesCount > 1 ? 's' : ''} selected
               </span>
             </div>
           )}
@@ -372,7 +547,7 @@ export function PlanCard({
                   <div className="text-lg font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
                     ₹{plan.price.toLocaleString()}
                   </div>
-                  <div className="text-xs text-muted-foreground mt-1">≈ ₹{perMonth.toLocaleString()}/mo</div>
+                
                 </div>
                 <div className="rounded-lg border border-border/50 bg-muted/20 p-3">
                   <div className="text-xs text-muted-foreground mb-1">IDV (Insured Value)</div>
@@ -400,36 +575,131 @@ export function PlanCard({
                 </div>
               </div>
 
-              {/* Add-ons Section - Full List */}
-              {appliedAddons.length > 0 && (
+              {/* Premium Breakdown */}
+              {plan.calculatedPremium && (
+                <div className="rounded-lg border border-border/50 bg-card p-4">
+                  <div className="text-sm font-semibold mb-3">Premium Breakdown</div>
+                  <div className="space-y-2.5">
+                    {/* Base Premium */}
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Base Premium</span>
+                      <span className="font-semibold">₹{plan.calculatedPremium.basePremium.toLocaleString()}</span>
+                    </div>
+                    
+                    {/* NCB Discount if applicable */}
+                    {plan.premiumBreakup?.noClaimBonus && plan.premiumBreakup.noClaimBonus < 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground flex items-center gap-1">
+                          NCB Discount
+                          {plan.premiumBreakup.ncbPercentage && (
+                            <span className="text-xs">({plan.premiumBreakup.ncbPercentage}%)</span>
+                          )}
+                        </span>
+                        <span className="font-semibold text-green-600">
+                          ₹{Math.abs(plan.premiumBreakup.noClaimBonus).toLocaleString()}
+                        </span>
+                      </div>
+                    )}
+                    
+                    {/* Add-ons Total */}
+                    {plan.calculatedPremium.coveragesTotal > 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">
+                          Add-ons ({selectedCoverages.length} selected)
+                        </span>
+                        <span className="font-semibold text-primary">
+                          +₹{plan.calculatedPremium.coveragesTotal.toLocaleString()}
+                        </span>
+                      </div>
+                    )}
+                    
+                    {/* Divider */}
+                    <div className="border-t border-border/50 my-2"></div>
+                    
+                    {/* Subtotal */}
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Subtotal</span>
+                      <span className="font-semibold">₹{plan.calculatedPremium.subtotal.toLocaleString()}</span>
+                    </div>
+                    
+                    {/* GST */}
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">GST (18%)</span>
+                      <span className="font-semibold">₹{plan.calculatedPremium.gst.toLocaleString()}</span>
+                    </div>
+                    
+                    {/* Total */}
+                    <div className="border-t-2 border-border/50 pt-2 mt-2">
+                      <div className="flex justify-between">
+                        <span className="font-bold text-base">Total Premium</span>
+                        <span className="font-bold text-base bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+                          ₹{plan.calculatedPremium.total.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Coverage/Add-ons Section - Show only applicable coverages from global selection */}
+              {plan.premiumBreakup?.coverages && selectedCoverages.length > 0 && (
                 <div className="rounded-lg border border-primary/20 bg-primary/5 p-4">
-                  <div className="flex items-center gap-2 mb-3">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
                     <Shield className="size-4 text-primary" />
                     <span className="text-sm font-semibold text-primary">
-                      {appliedAddons.length} Add-on{appliedAddons.length > 1 ? 's' : ''} Included
+                        Selected Add-ons (Supported)
+                      </span>
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      {selectedCoverages.length} included
                     </span>
                   </div>
-                  <div className="grid gap-2">
-                    {appliedAddons.map((addonKey) => {
-                      const addon = ADDONS[addonKey]
-                      if (!addon) return null
+                  
+                  {/* Show applicable coverages */}
+                  <div className="grid gap-2 max-h-[300px] overflow-y-auto pr-1">
+                    {plan.premiumBreakup.coverages
+                      .filter(c => selectedCoverages.includes(c.coverageCode))
+                      .map((coverage) => {
+                        const coverageInfo = getCoverageInfo(coverage.coverageCode)
+                        
                       return (
                         <div 
-                          key={addonKey} 
-                          className="flex items-start gap-2 p-2 rounded-lg bg-background/50 border border-primary/20"
+                            key={coverage.coverageCode} 
+                            className="flex items-start gap-2 p-2.5 rounded-lg border bg-primary/10 border-primary/30"
                         >
                           <Check className="size-4 text-primary mt-0.5 flex-shrink-0" />
                           <div className="flex-1 min-w-0">
-                            <div className="font-medium text-sm text-foreground">{addon.name}</div>
-                            <div className="text-xs text-muted-foreground mt-0.5">{addon.description}</div>
+                              <div className="flex items-center gap-2 mb-1">
+                                <span className="font-medium text-sm text-foreground">
+                                  {coverageInfo?.name || coverage.coverageCode}
+                                </span>
+                                <span className="text-xs font-semibold text-primary">
+                                  +₹{coverage.coverageAmount}
+                                </span>
+                              </div>
+                              {coverageInfo?.description && (
+                                <div className="text-xs text-muted-foreground">
+                                  {coverageInfo.description}
                           </div>
-                          <div className="text-xs font-semibold text-primary flex-shrink-0">
-                            +₹{addon.price}
+                              )}
                           </div>
                         </div>
                       )
                     })}
                   </div>
+                  
+                  {/* Show unsupported coverages warning if any */}
+                  {unsupportedCount > 0 && (
+                    <div className="mt-3 p-2.5 rounded-lg bg-orange-500/10 border border-orange-500/20">
+                      <div className="flex items-start gap-2">
+                        <Info className="size-4 text-orange-600 mt-0.5 flex-shrink-0" />
+                        <div className="text-xs text-orange-700 dark:text-orange-400">
+                          {unsupportedCount} selected add-on{unsupportedCount > 1 ? 's are' : ' is'} not supported by this insurer
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -471,53 +741,8 @@ export function PlanCard({
                 </div>
               </div>
 
-              {/* Price Breakdown */}
-              {plan.breakdown && (
-                <div className="rounded-lg border border-border/50 bg-muted/20 p-3">
-                  <div className="flex items-center gap-2 mb-3">
-                    <Info className="size-4 text-primary" />
-                    <span className="text-sm font-semibold">Price Breakdown</span>
-                  </div>
-                  <div className="space-y-2 text-xs">
-                    <div className="flex items-center justify-between py-1">
-                      <span className="text-muted-foreground">Base Premium</span>
-                      <span className="font-medium">₹{plan.breakdown.base.toLocaleString()}</span>
-                    </div>
-                    {plan.breakdown.addons > 0 && (
-                      <div className="flex items-center justify-between py-1">
-                        <span className="text-muted-foreground">Add-ons</span>
-                        <span className="font-medium text-blue-600">+ ₹{plan.breakdown.addons.toLocaleString()}</span>
-                    </div>
-                  )}
-                  {plan.breakdown.ncb > 0 && (
-                      <div className="flex items-center justify-between py-1">
-                        <span className="text-muted-foreground">NCB Discount ({plan.breakdown.ncbPct}%)</span>
-                        <span className="font-medium text-green-600">− ₹{plan.breakdown.ncb.toLocaleString()}</span>
-                    </div>
-                  )}
-                  {plan.breakdown.discount > 0 && (
-                      <div className="flex items-center justify-between py-1">
-                        <span className="text-muted-foreground">Special Discount</span>
-                        <span className="font-medium text-green-600">− ₹{plan.breakdown.discount.toLocaleString()}</span>
-                    </div>
-                  )}
-                    <div className="flex items-center justify-between py-1 border-t border-border/50 mt-2 pt-2">
-                    <span className="text-muted-foreground">Subtotal</span>
-                      <span className="font-medium">₹{plan.breakdown.subtotal.toLocaleString()}</span>
-                  </div>
-                    <div className="flex items-center justify-between py-1">
-                    <span className="text-muted-foreground">GST ({plan.breakdown.gstPct}%)</span>
-                      <span className="font-medium">+ ₹{plan.breakdown.gst.toLocaleString()}</span>
-                    </div>
-                    <div className="flex items-center justify-between py-2 border-t border-border/50 mt-2 pt-2 bg-primary/5 -mx-3 px-3 rounded-b-lg">
-                      <span className="font-semibold text-sm">Total Premium</span>
-                      <span className="font-bold text-base bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-                        ₹{plan.breakdown.total.toLocaleString()}
-                      </span>
-                  </div>
-                  </div>
-                </div>
-              )}
+          
+            
               
               {/* Action Button */}
               <Button onClick={() => onBuy(plan.id)} className="w-full font-semibold h-10 shadow-lg" size="lg">

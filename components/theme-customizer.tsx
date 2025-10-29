@@ -89,12 +89,6 @@ export function ThemeCustomizer() {
           <SheetDescription>
             Customize colors, fonts, and appearance. Changes are saved automatically.
           </SheetDescription>
-          {saved && (
-            <div className="flex items-center gap-2 text-sm text-green-600 font-semibold bg-green-50 dark:bg-green-900/20 px-3 py-2 rounded-lg animate-fade-in">
-              <CheckCircle2 className="size-4" />
-              Theme saved!
-            </div>
-          )}
         </SheetHeader>
 
         <div className="mt-8 space-y-6">
@@ -322,6 +316,31 @@ export function ThemeCustomizer() {
             </TabsContent>
 
             <TabsContent value="layout" className="space-y-6 mt-6">
+              {/* Plan Card Layout Toggle */}
+              <div className="flex items-center justify-between p-4 rounded-xl border-2 border-border/50 bg-gradient-to-br from-card to-card/95">
+                <div className="flex items-center gap-3">
+                  <Palette className="size-5 text-primary" />
+                  <div>
+                    <Label htmlFor="plan-layout" className="text-base font-semibold">
+                      Horizontal Plan Cards
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      {theme.planCardLayout === "horizontal" ? "Full-width layout" : "Grid layout"}
+                    </p>
+                  </div>
+                </div>
+                <Switch
+                  id="plan-layout"
+                  checked={theme.planCardLayout === "horizontal"}
+                  onCheckedChange={(checked) => {
+                    updateTheme({ planCardLayout: checked ? "horizontal" : "vertical" })
+                    showSavedIndicator()
+                  }}
+                />
+              </div>
+
+              <Separator />
+
               {/* Border Radius */}
               <div className="space-y-3">
                 <Label htmlFor="border-radius" className="text-base font-semibold flex items-center gap-2">
@@ -380,6 +399,14 @@ export function ThemeCustomizer() {
             Reset to Default Theme
           </Button>
         </div>
+        
+        {/* Theme Saved Message - Fixed at Bottom */}
+        {saved && (
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 text-sm text-green-600 font-semibold bg-green-50 dark:bg-green-900/20 px-4 py-2.5 rounded-lg shadow-lg border border-green-200 dark:border-green-800 animate-fade-in">
+            <CheckCircle2 className="size-4" />
+            Theme saved!
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   )

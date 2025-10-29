@@ -5,6 +5,9 @@ import { Analytics } from '@vercel/analytics/next'
 import { ThemeConfigProvider } from '@/components/theme-config-provider'
 import { ThemeCustomizer } from '@/components/theme-customizer'
 import { ThemeScript } from '@/components/theme-script'
+import StoreProvider from '@/lib/store/StoreProvider'
+import { AuthInitializer } from '@/components/auth-initializer'
+import { Toaster } from '@/components/ui/sonner'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -22,11 +25,16 @@ export default function RootLayout({
     <html lang="en" className="scroll-smooth" suppressHydrationWarning>
       <body className={`font-sans ${GeistSans.variable} ${GeistMono.variable} antialiased`} suppressHydrationWarning>
         <ThemeScript />
-        <ThemeConfigProvider>
-          {children}
-          <ThemeCustomizer />
-          <Analytics />
-        </ThemeConfigProvider>
+        <StoreProvider>
+          <AuthInitializer>
+            <ThemeConfigProvider>
+              {children}
+              <ThemeCustomizer />
+              <Toaster richColors position="top-right" />
+              <Analytics />
+            </ThemeConfigProvider>
+          </AuthInitializer>
+        </StoreProvider>
       </body>
     </html>
   )

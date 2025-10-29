@@ -19,6 +19,9 @@ export type ThemeConfig = {
   
   // Dark Mode
   darkMode: boolean
+  
+  // Plan Card Layout
+  planCardLayout: "vertical" | "horizontal"
 }
 
 const defaultTheme: ThemeConfig = {
@@ -29,8 +32,9 @@ const defaultTheme: ThemeConfig = {
   destructiveColor: "#ef4444",
   fontFamily: "var(--font-geist-sans)",
   headingFontFamily: "var(--font-geist-sans)",
-  borderRadius: "1rem",
+  borderRadius: "0.5rem", // Medium
   darkMode: false,
+  planCardLayout: "vertical",
 }
 
 type ThemeContextType = {

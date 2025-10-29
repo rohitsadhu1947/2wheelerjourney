@@ -21,6 +21,7 @@ type IDType = "pan" | "aadhaar" | "passport" | "voter-id"
 type Customer = {
   fullName?: string
   dateOfBirth?: string
+  gender?: "MALE" | "FEMALE" | "OTHER"
   idType?: IDType
   idNumber?: string
   email?: string
@@ -96,46 +97,82 @@ export default function ProposalPage() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem("selectedCheckout")
+      const vehicleRaw = localStorage.getItem("vehicle.selected")
+      
       if (raw) {
         const parsed: CheckoutPayload = JSON.parse(raw)
-        const defaultCustomer: Customer = {
-          fullName: "John Doe",
-          dateOfBirth: "1990-01-01",
-          idType: "pan",
-          idNumber: "ABCDE1234F",
-          email: "john.doe@example.com",
-          phone: "+91 98765 43210",
-          address1: "221B Baker Street",
-          address2: "Kensington",
-          city: "Bengaluru",
-          state: "Karnataka",
-          zip: "560001",
+        let vehicleData: any = null
+        
+        // Try to get vehicle data from vehicle.selected localStorage
+        if (vehicleRaw) {
+          vehicleData = JSON.parse(vehicleRaw)
         }
-        const defaultOD: PolicyDetails = {
-          insurer: "ICICI Lombard",
-          expiryDate: "2026-03-31",
-          policyNumber: "OD-1234-5678",
+        
+        // Pre-fill customer name from vehicle data if available
+        const initialCustomer: Customer = {
+          fullName: vehicleData?.customerName || vehicleData?.ownerName || "",
+          // Leave other fields empty for API integration
         }
-        const defaultTP: PolicyDetails = {
-          insurer: "ICICI Lombard",
-          expiryDate: "2026-03-31",
-          policyNumber: "TP-8765-4321",
+        
+        // Extract previous policy details from vehicle data
+        let initialOdPolicy: PolicyDetails = {}
+        let initialTpPolicy: PolicyDetails = {}
+        
+        if (vehicleData?._rawData?.previousPolicyDetails) {
+          const prevPolicy = vehicleData._rawData.previousPolicyDetails
+          
+          // Map insurer code to name (you can expand this mapping)
+          const insurerCodeMap: Record<string, string> = {
+            "ICICI_DIGITAL": "ICICI Lombard",
+            "DIGIT": "Digit Insurance",
+            "HDFC_ERGO": "HDFC ERGO",
+            "BAJAJ": "Bajaj Allianz",
+            "KOTAK": "Kotak General Insurance",
+            "TATA_AIG": "Tata AIG",
+          }
+          
+          const insurerName = insurerCodeMap[prevPolicy.insurerCode] || prevPolicy.insurerCode || ""
+          const policyNumber = prevPolicy.policyNumber || ""
+          
+          // Format dates from DD-MM-YYYY or DD/MM/YYYY to YYYY-MM-DD for input[type="date"]
+          const formatDateForInput = (dateStr: string) => {
+            if (!dateStr) return ""
+            try {
+              // Try DD-MM-YYYY or DD/MM/YYYY format
+              const parts = dateStr.split(/[-\/]/)
+              if (parts.length === 3) {
+                const [day, month, year] = parts
+                return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+              }
+              return dateStr
+            } catch {
+              return dateStr
+            }
+          }
+          
+          const odExpiryDate = formatDateForInput(prevPolicy.validTill || "")
+          const tpExpiryDate = formatDateForInput(prevPolicy.tpExpiryDate || prevPolicy.validTill || "")
+          
+          // Use same details for both OD and TP
+          initialOdPolicy = {
+            insurer: insurerName,
+            expiryDate: odExpiryDate,
+            policyNumber: policyNumber,
+          }
+          
+          initialTpPolicy = {
+            insurer: insurerName,
+            expiryDate: tpExpiryDate,
+            policyNumber: policyNumber,
+          }
         }
-        const defaultVehicle: Vehicle = {
-          regNumber: "KA01AB1234",
-          make: "Honda",
-          model: "City",
-          variant: "VX CVT",
-          year: "2019",
-          engineNumber: "HN45678912",
-          chassisNumber: "MA3EW51S08C123456",
-        }
+        
         setData(parsed)
-        setCustomer({ ...defaultCustomer, ...(parsed.customer || {}) })
-        setVehicle({ ...defaultVehicle, ...(parsed.vehicle || {}) })
+        setCustomer({ ...initialCustomer, ...(parsed.customer || {}) })
+        setVehicle(parsed.vehicle || { regNumber: "" })
         setPolicyType(parsed.previousPolicy?.policyType || "comprehensive")
-        setOdPolicy({ ...defaultOD, ...(parsed.previousPolicy?.odPolicy || {}) })
-        setTpPolicy({ ...defaultTP, ...(parsed.previousPolicy?.tpPolicy || {}) })
+        setOdPolicy({ ...initialOdPolicy, ...(parsed.previousPolicy?.odPolicy || {}) })
+        setTpPolicy({ ...initialTpPolicy, ...(parsed.previousPolicy?.tpPolicy || {}) })
       } else {
         router.push("/plans")
       }
@@ -180,9 +217,10 @@ export default function ProposalPage() {
   }
 
   async function fetchCustomerDetails() {
-    const { fullName, dateOfBirth, idType, idNumber } = customer
+    const { fullName, dateOfBirth, gender, idType, idNumber } = customer
     
-    if (!fullName || !dateOfBirth || !idType || !idNumber) {
+    // Validate required fields
+    if (!fullName || !dateOfBirth || !idType || !idNumber || !gender) {
       alert("Please fill all required fields")
       return
     }
@@ -192,27 +230,157 @@ export default function ProposalPage() {
       return
     }
 
+    // Get plan and lead details from localStorage
+    const planData = data?.plan
+    if (!planData) {
+      alert("Plan information not found. Please go back to plans page.")
+      return
+    }
+
+    // Get clientLeadId from localStorage (stored from lead creation API)
+    let clientLeadId = null
+    try {
+      const leadDataStr = localStorage.getItem('lead.data')
+      if (leadDataStr) {
+        const leadData = JSON.parse(leadDataStr)
+        clientLeadId = leadData.clientLeadId
+      }
+    } catch (e) {
+      console.error('Failed to get lead data:', e)
+    }
+
+    // Get quoteId from the quote response (stored in localStorage)
+    let quoteId = null
+    try {
+      const quotesStorageStr = localStorage.getItem('quotes.ids')
+      if (quotesStorageStr) {
+        const quotesStorage = JSON.parse(quotesStorageStr)
+        // Get the quoteId based on plan type
+        const planType = planData.planType
+        if (planType === 'comprehensive') {
+          quoteId = quotesStorage.comprehensive
+        } else if (planType === 'own-damage') {
+          quoteId = quotesStorage.ownDamage
+        } else if (planType === 'third-party') {
+          quoteId = quotesStorage.thirdParty
+        }
+      }
+    } catch (e) {
+      console.error('Failed to get quote IDs:', e)
+    }
+
+    // Validate we have all required IDs
+    if (!clientLeadId) {
+      alert("Lead information not found. Please try again from the vehicle page.")
+      return
+    }
+
+    if (!quoteId) {
+      alert("Quote information not found. Please try again from the plans page.")
+      return
+    }
+
+    if (!planData.quotePlanId) {
+      alert("Plan ID not found. Please select a plan again.")
+      return
+    }
+
+    if (!planData.insurerCode) {
+      alert("Insurer information not found. Please select a plan again.")
+      return
+    }
+
+    console.log('📋 CKYC Request IDs:', {
+      clientLeadId,
+      quoteId,
+      quotePlanId: planData.quotePlanId,
+      insurerCode: planData.insurerCode,
+    })
+
     setIsLoadingCustomer(true)
     
-    // Simulate API call
     try {
-      await new Promise(resolve => setTimeout(resolve, 1500))
+      // Convert date to DD/MM/YYYY format for API
+      const dobFormatted = dateOfBirth ? format(new Date(dateOfBirth), "dd/MM/yyyy") : ""
       
-      // Mock API response
-      setCustomer({
-        ...customer,
-        email: "john.doe@example.com",
-        phone: "+91 98765 43210",
-        address1: "221B Baker Street",
-        address2: "Kensington",
-        city: "Bengaluru",
-        state: "Karnataka",
-        zip: "560001",
+      // Map idType to API format
+      const idTypeMap: Record<string, string> = {
+        "pan": "PAN",
+        "aadhaar": "AADHAAR",
+        "passport": "PASSPORT",
+        "voter-id": "VOTER_ID",
+      }
+      
+      // Prepare CKYC API request
+      const ckycPayload = {
+        clientLeadId: clientLeadId,
+        quoteId: quoteId,
+        quotePlanId: planData.quotePlanId,
+        insurerCode: planData.insurerCode,
+        customerDetails: {
+          fullName: fullName.trim(),
+          dobOrDoi: dobFormatted,
+          gender: gender,
+          idType: idTypeMap[idType] || "PAN",
+          idNumber: idNumber.trim(),
+        },
+      }
+      
+      console.log('🔐 Calling CKYC verification API...')
+      
+      // Call CKYC API
+      const response = await fetch('/api/ckyc/verify', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(ckycPayload),
       })
       
+      const result = await response.json()
+      
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'CKYC verification failed')
+      }
+      
+      console.log('✅ CKYC verification successful:', result)
+      
+      // Extract customer details from CKYC response
+      const ckycDetails = result.customerCKYCDetails
+      
+      if (ckycDetails) {
+        // Parse masked email and phone
+        const email = ckycDetails.email?.replace(/\*/g, '') || ""
+        const phone = ckycDetails.mobileNumber?.replace(/\*/g, '') || ""
+        
+        // Parse address - split by comma
+        const addressParts = ckycDetails.address?.split(',') || []
+        const address1 = addressParts[0]?.trim() || ""
+        const address2 = addressParts.slice(1).join(', ').trim() || ""
+        
+        // Update customer with CKYC details
+        setCustomer(prev => ({
+          ...prev,
+          fullName: ckycDetails.fullName || prev.fullName,
+          dateOfBirth: prev.dateOfBirth, // Keep user-provided DOB
+          gender: ckycDetails.gender || prev.gender,
+          email: email || prev.email,
+          phone: phone || prev.phone,
+          address1: address1 || prev.address1,
+          address2: address2 || prev.address2,
+          // City, state, zip will be filled manually by user if not in CKYC
+        }))
+        
+        // Store CKYC details for later use
+        localStorage.setItem('customer.ckyc', JSON.stringify(result))
+      }
+      
+      // Move to complete step
       setStep("complete")
-    } catch (error) {
-      alert("Failed to fetch customer details. Please try again.")
+      
+    } catch (error: any) {
+      console.error('❌ CKYC verification error:', error)
+      alert(error.message || "Failed to verify customer details. Please try again.")
     } finally {
       setIsLoadingCustomer(false)
     }
@@ -372,6 +540,22 @@ export default function ProposalPage() {
                     />
                   </PopoverContent>
                 </Popover>
+              </Field>
+              
+              <Field label="Gender" required>
+                <Select
+                  value={customer.gender || ""}
+                  onValueChange={(value) => setCustomer({ ...customer, gender: value as "MALE" | "FEMALE" | "OTHER" })}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select Gender" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="MALE">Male</SelectItem>
+                    <SelectItem value="FEMALE">Female</SelectItem>
+                    <SelectItem value="OTHER">Other</SelectItem>
+                  </SelectContent>
+                </Select>
               </Field>
               
               <Field label="ID Type" required>

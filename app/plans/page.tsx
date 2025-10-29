@@ -1,17 +1,24 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useMemo, useState, useEffect } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { AddonsPanel, AddonsSidebar, ADDONS, getAddonTotal } from "@/components/addons-panel"
 import { type Plan, type PlanType, PlanCard } from "@/components/plan-card"
+import { HorizontalPlanCard } from "@/components/horizontal-plan-card"
 import { CompareBar } from "@/components/compare-bar"
 import { BackgroundIllustration } from "@/components/background-illustration"
 import { VehicleInfoBar } from "@/components/vehicle-info-bar"
 import { IDVAdjustmentDialog } from "@/components/idv-adjustment-dialog"
+import { CoverageSelector } from "@/components/coverage-selector"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Shield, Info, ShieldCheck, Users, Car, Sparkles } from "lucide-react"
+import { Shield, Info, ShieldCheck, Users, Car, Sparkles, Loader2 } from "lucide-react"
+import { useAppDispatch, useAppSelector } from "@/lib/store"
+import { fetchAllQuotes, fetchStoredQuotes, setNCBPercentage, setLeadData } from "@/lib/store/slices/vehicleSlice"
+import { toast } from "sonner"
+import { calculateBasePremium, calculateFinalPremium, extractUserSelectableCoverages } from "@/lib/utils/coverage"
+import { useThemeConfig } from "@/components/theme-config-provider"
+import { NoQuotesEmptyState } from "@/components/no-quotes-empty-state"
 
 const PLANS: Plan[] = [
   // Comprehensive Plans (6 plans)
@@ -232,41 +239,419 @@ const PLANS: Plan[] = [
 ]
 
 export default function PlansPage() {
+  const router = useRouter()
+  const dispatch = useAppDispatch()
+  const { quotesData, loading, leadData, ncbPercentage } = useAppSelector(state => state.vehicle)
+  const { theme } = useThemeConfig() // Get theme config
   const [idvChoice, setIdvChoice] = useState<"min" | "default" | "max">("default")
   const [idvSlider, setIdvSlider] = useState<number>(100) // 95 to 105
   const [selected, setSelected] = useState<string[]>([])
-  const [addons, setAddons] = useState<string[]>([])
   const [planTypeFilter, setPlanTypeFilter] = useState<PlanType | "all">("all")
+  const [apiPlans, setApiPlans] = useState<Plan[]>([])
+  const [isRefetching, setIsRefetching] = useState(false)
+  
+  // Global coverage selection - applies to ALL plans
+  const [selectedCoverages, setSelectedCoverages] = useState<string[]>([])
+
+  // Helper component to render the correct card type based on theme
+  const PlanCardComponent = theme.planCardLayout === "horizontal" ? HorizontalPlanCard : PlanCard
+
+  // Refetch quotes function - can be called manually or on mount
+  const refetchQuotes = async () => {
+    // Check if quotes already exist
+    const hasQuotes = quotesData.comprehensive?.quotes?.length || 
+                     quotesData.ownDamage?.quotes?.length || 
+                     quotesData.thirdParty?.quotes?.length
+    
+    if (hasQuotes && !isRefetching) {
+      console.log('✅ Quotes already available, skipping refetch')
+      return
+    }
+
+    if (loading || isRefetching) {
+      console.log('⏳ Already loading/refetching, skipping')
+      return
+    }
+
+    try {
+      // Get vehicle data from localStorage
+      const vehicleSelected = localStorage.getItem('vehicle.selected')
+      if (!vehicleSelected) {
+        console.warn('⚠️ No vehicle selected')
+        toast.error('Please select a vehicle first', { id: 'no-vehicle' })
+        router.push('/vehicle')
+        return
+      }
+
+      const vehicle = JSON.parse(vehicleSelected)
+      const regNumber = vehicle.regNumber
+      
+      console.log('🔄 Refetching quotes for vehicle:', regNumber)
+      setIsRefetching(true)
+      toast.loading('Loading insurance quotes...', { id: 'refetch-quotes' })
+
+      // STEP 1: Try to fetch from database first (faster, no API calls)
+      const storedQuoteIdsKey = `quotes.ids.${regNumber}`
+      const storedQuoteIdsStr = localStorage.getItem(storedQuoteIdsKey)
+      
+      if (storedQuoteIdsStr) {
+        try {
+          const quoteIds = JSON.parse(storedQuoteIdsStr)
+          console.log('📦 Found stored quoteIds, fetching from database:', quoteIds)
+          
+          const result = await dispatch(fetchStoredQuotes({ quoteIds }))
+          
+          if (fetchStoredQuotes.fulfilled.match(result)) {
+            console.log('✅ Quotes loaded from database successfully')
+            toast.success('Insurance quotes loaded from database', { id: 'refetch-quotes' })
+            setIsRefetching(false)
+            return // Success! No need to call external API
+          } else {
+            console.warn('⚠️ Failed to fetch from database, falling back to API:', result.payload)
+          }
+        } catch (error) {
+          console.warn('⚠️ Error fetching from database, falling back to API:', error)
+        }
+      } else {
+        console.log('📭 No stored quoteIds found, will fetch from API')
+      }
+
+      // STEP 2: Fallback to API if database fetch failed or no stored IDs
+      console.log('🌐 Fetching quotes from external API...')
+
+      // Get API data from localStorage
+      const apiDataKey = `vehicle.api.${regNumber}`
+      const apiDataStr = localStorage.getItem(apiDataKey)
+      
+      if (!apiDataStr) {
+        console.warn('⚠️ No API data found for vehicle')
+        toast.error('Vehicle data not found. Please go back and search again.', { id: 'refetch-quotes' })
+        router.push('/vehicle')
+        return
+      }
+
+      const apiData = JSON.parse(apiDataStr)
+      const rawData = apiData.rawData || apiData.fullResponse?.results?.[0]?._rawData?.data || {}
+
+      // Get or restore lead data from localStorage
+      let clientLeadId = leadData?.clientLeadId
+      if (!clientLeadId) {
+        const leadDataKey = `vehicle.lead.${regNumber}`
+        const leadDataStr = localStorage.getItem(leadDataKey)
+        if (leadDataStr) {
+          const storedLeadData = JSON.parse(leadDataStr)
+          clientLeadId = storedLeadData.leadData?.clientLeadId
+          
+          // Restore to Redux
+          if (clientLeadId) {
+            dispatch(setLeadData({
+              leadTransactionId: storedLeadData.leadData.leadTransactionId,
+              salesLeadId: storedLeadData.leadData.salesLeadId,
+              clientLeadId: storedLeadData.leadData.clientLeadId,
+            }))
+          }
+        }
+      }
+
+      if (!clientLeadId) {
+        console.error('❌ No lead ID found')
+        toast.error('Lead information not found. Please go back and try again.', { id: 'refetch-quotes' })
+        router.push('/vehicle')
+        return
+      }
+
+      // Get NCB percentage from Redux or localStorage
+      let ncb = ncbPercentage || 0
+      if (!ncb) {
+        const storedNCB = localStorage.getItem('ncb.percentage')
+        if (storedNCB) {
+          ncb = parseInt(storedNCB, 10)
+          dispatch(setNCBPercentage(ncb))
+        }
+      }
+
+      // Prepare vehicle details for quote API
+      const vehicleDetails = {
+        make: rawData.enMake || vehicle.make,
+        model: rawData.enModel || rawData.model || vehicle.model,
+        variant: rawData.variant || vehicle.variant,
+        rtoCode: rawData.regAuthority?.substring(0, 4) || vehicle.rto?.substring(0, 4),
+        dateOfRegistration: rawData.regDate || vehicle.regDate,
+        registrationNo: rawData.regNo || vehicle.regNumber,
+        vehicleType: '2W',
+      }
+
+      // Prepare customer details
+      const customerDetails = {
+        gender: rawData.customerDetails?.gender || 'MALE',
+        pincode: rawData.customerDetails?.pincode || '125001',
+        dobOrDoi: rawData.customerDetails?.dobOrDoi || '05/11/1991',
+        fullName: rawData.owner || rawData.customerDetails?.fullName || 'Customer',
+        customerType: 'INDIVIDUAL',
+        mobileNumber: rawData.customerDetails?.mobileNumber || '9999999999',
+      }
+
+      // Prepare previous policy details if available
+      const previousPolicyDetails = rawData.previousPolicyDetails || apiData.previousPolicyDetails
+
+      // Get applicable plan types
+      const applicablePlanTypes = rawData.newInsuranceDetails?.applicablePlanTypes || 
+                                 apiData.newInsuranceDetails?.applicablePlanTypes ||
+                                 ['1OD+1TP', '1OD', '1TP']
+
+      // Fetch all quotes
+      console.log('📡 Calling fetchAllQuotes with:', {
+        clientLeadId,
+        vehicleDetails,
+        customerDetails,
+        previousPolicyDetails,
+        ncbPercentage: ncb,
+        applicablePlanTypes,
+      })
+
+      const result = await dispatch(fetchAllQuotes({
+        clientLeadId,
+        vehicleDetails,
+        customerDetails,
+        previousPolicyDetails,
+        ncbPercentage: ncb,
+        idvPreference: 'minimumIdv',
+        applicablePlanTypes,
+      }))
+
+      if (fetchAllQuotes.fulfilled.match(result)) {
+        console.log('✅ Quotes fetched from API successfully')
+        
+        // Extract and store quoteIds for future retrieval from database
+        const quoteIds: any = {}
+        
+        result.payload.forEach((item: any) => {
+          if (item.data && item.data.quoteId) {
+            if (item.planType === '1OD+1TP') {
+              quoteIds.comprehensive = item.data.quoteId
+            } else if (item.planType === '1OD') {
+              quoteIds.ownDamage = item.data.quoteId
+            } else if (item.planType === '1TP') {
+              quoteIds.thirdParty = item.data.quoteId
+            }
+          }
+        })
+        
+        // Store quoteIds in localStorage for database retrieval on future visits
+        if (Object.keys(quoteIds).length > 0) {
+          try {
+            const storedQuoteIdsKey = `quotes.ids.${regNumber}`
+            localStorage.setItem(storedQuoteIdsKey, JSON.stringify(quoteIds))
+            console.log('✅ Stored quoteIds for future retrieval:', quoteIds)
+          } catch (error) {
+            console.error('Failed to store quoteIds:', error)
+          }
+        }
+        
+        toast.success('Insurance quotes loaded successfully', { id: 'refetch-quotes' })
+      } else {
+        console.error('❌ Failed to refetch quotes:', result.payload)
+        toast.error('Failed to fetch quotes. Please try again.', { id: 'refetch-quotes' })
+      }
+    } catch (error: any) {
+      console.error('❌ Error refetching quotes:', error)
+      toast.error('Failed to fetch quotes. Please try again.', { id: 'refetch-quotes' })
+    } finally {
+      setIsRefetching(false)
+    }
+  }
+
+  // Transform API quotes to Plan format
+  useEffect(() => {
+    console.log('🔍 Transforming quotes from Redux:', quotesData)
+    const transformedPlans: Plan[] = []
+
+    // Helper to map insurer code to display name
+    const mapInsurerName = (code: string): string => {
+      const mapping: Record<string, string> = {
+        'ICICI_DIGITAL': 'ICICI Lombard',
+        'DIGIT': 'Digit Insurance',
+        'HDFC_ERGO': 'HDFC ERGO',
+        'BAJAJ': 'Bajaj Allianz',
+        'KOTAK': 'Kotak General Insurance',
+        'TATA_AIG': 'Tata AIG',
+      }
+      return mapping[code] || code
+    }
+
+    // Transform Comprehensive quotes (1OD+1TP)
+    if (quotesData.comprehensive?.quotes) {
+      const comprehensiveQuotes = quotesData.comprehensive.quotes
+      console.log('📊 Comprehensive quotes:', comprehensiveQuotes)
+      comprehensiveQuotes.forEach((quote: any, index: number) => {
+        if (quote.data && quote.status === "SUCCESS") {
+          const data = quote.data
+          transformedPlans.push({
+            id: `comp-${data.insurerCode}-${quote.quotePlanId}`,
+            insurer: mapInsurerName(data.insurerCode),
+            rating: 4.5,
+            price: Math.round(data.premiumDetails.premium),
+            idv: data.idvDetails.selected,
+            garages: 3000,
+            settlementRatio: 95,
+            addOnsIncluded: data.premiumDetails.premiumBreakup.coverages?.length || 0,
+            planType: "comprehensive",
+            quotePlanId: quote.quotePlanId,
+            insurerCode: data.insurerCode,
+            inspectionRequired: data.inspectionRequired,
+            idvRange: {
+              min: data.idvDetails.minimum,
+              max: data.idvDetails.maximum,
+              default: data.idvDetails.default,
+            },
+            premiumBreakup: data.premiumDetails.premiumBreakup,
+            inclusions: [
+              "Own damage due to accident",
+              "Third-party liability",
+              "Personal accident cover",
+              "Cashless network garages",
+            ],
+            exclusions: [
+              "Drunk driving",
+              "Unauthorized usage",
+              "Regular wear and tear",
+            ],
+          })
+        }
+      })
+    }
+
+    // Transform Own Damage quotes (1OD)
+    if (quotesData.ownDamage?.quotes) {
+      quotesData.ownDamage.quotes.forEach((quote: any) => {
+        if (quote.data && quote.status === "SUCCESS") {
+          const data = quote.data
+          transformedPlans.push({
+            id: `od-${data.insurerCode}-${quote.quotePlanId}`,
+            insurer: mapInsurerName(data.insurerCode),
+            rating: 4.5,
+            price: Math.round(data.premiumDetails.premium),
+            idv: data.idvDetails.selected,
+            garages: 3000,
+            settlementRatio: 95,
+            addOnsIncluded: data.premiumDetails.premiumBreakup.coverages?.length || 0,
+            planType: "own-damage",
+            quotePlanId: quote.quotePlanId,
+            insurerCode: data.insurerCode,
+            inspectionRequired: data.inspectionRequired,
+            idvRange: {
+              min: data.idvDetails.minimum,
+              max: data.idvDetails.maximum,
+              default: data.idvDetails.default,
+            },
+            premiumBreakup: data.premiumDetails.premiumBreakup,
+            inclusions: [
+              "Own damage due to accident",
+              "Fire and explosion damage",
+              "Theft coverage",
+            ],
+            exclusions: [
+              "Third-party liability",
+              "Drunk driving",
+            ],
+          })
+        }
+      })
+    }
+
+    // Transform Third Party quotes (1TP)
+    if (quotesData.thirdParty?.quotes) {
+      quotesData.thirdParty.quotes.forEach((quote: any) => {
+        if (quote.data && quote.status === "SUCCESS") {
+          const data = quote.data
+          transformedPlans.push({
+            id: `tp-${data.insurerCode}-${quote.quotePlanId}`,
+            insurer: mapInsurerName(data.insurerCode),
+            rating: 4.5,
+            price: Math.round(data.premiumDetails.premium),
+            idv: 0,
+            garages: 3000,
+            settlementRatio: 95,
+            addOnsIncluded: 0,
+            planType: "third-party",
+            quotePlanId: quote.quotePlanId,
+            insurerCode: data.insurerCode,
+            inspectionRequired: data.inspectionRequired,
+            premiumBreakup: data.premiumDetails.premiumBreakup,
+            inclusions: [
+              "Third-party property damage",
+              "Third-party bodily injury",
+              "Death liability coverage",
+            ],
+            exclusions: [
+              "Own damage",
+              "Theft",
+            ],
+          })
+        }
+      })
+    }
+
+    console.log('✅ Transformed plans:', transformedPlans)
+    setApiPlans(transformedPlans)
+  }, [quotesData])
 
   const plans = useMemo(() => {
+    // Force use API plans if available, don't use mock data
+    console.log('🔍 Plans calculation - API plans count:', apiPlans.length)
+    console.log('🔍 apiPlans:', apiPlans)
+    console.log('🔍 Using source:', apiPlans.length > 0 ? 'API DATA ✅' : 'MOCK DATA ⚠️')
+    
+    // FORCE API data if available - don't mix with mock
+    const sourcePlans = apiPlans.length > 0 ? apiPlans : []
+    
     // Filter by plan type first
     const filteredPlans = planTypeFilter === "all" 
-      ? PLANS 
-      : PLANS.filter((p) => p.planType === planTypeFilter)
+      ? sourcePlans 
+      : sourcePlans.filter((p) => p.planType === planTypeFilter)
     
-    // Use slider value if not using preset, otherwise use preset
-    let factor = 1
-    if (idvChoice === "min") {
-      factor = 0.95
-    } else if (idvChoice === "max") {
-      factor = 1.05
-    } else if (idvChoice === "default") {
-      factor = 1
-    } else {
-      // Custom slider value
-      factor = idvSlider / 100
-    }
+    console.log('📊 Filtered plans count:', filteredPlans.length, 'for filter:', planTypeFilter)
     
-    const addonTotal = getAddonTotal(addons)
-    const NCB_PCT = 20
-    const GST_PCT = 18
-
+    // For API plans, calculate price based on globally selected coverages
     return filteredPlans.map((p) => {
+      // If plan has premiumBreakup from API, calculate dynamically
+      if (p.premiumBreakup) {
+        // Get insurer's available coverages
+        const insurerCoverages = p.premiumBreakup.coverages || []
+        const insurerCoverageCodes = insurerCoverages.map(c => c.coverageCode)
+        
+        // Filter global selection to only include coverages this insurer supports
+        const applicableCoverages = selectedCoverages.filter(code => 
+          insurerCoverageCodes.includes(code)
+        )
+        
+        // Calculate premium with applicable coverages
+        const calculated = calculateFinalPremium(p.premiumBreakup, applicableCoverages)
+        
+        console.log(`📋 Plan ${p.id} - Base: ₹${calculated.basePremium}, Coverages: ₹${calculated.coveragesTotal}, Total: ₹${calculated.total}`)
+        
+        return {
+          ...p,
+          // Use calculated price based on applicable coverages
+          price: calculated.total,
+          // Store calculation details for display
+          calculatedPremium: calculated,
+          // Store which coverages from global selection this insurer supports
+          applicableCoverages,
+          // Store selected coverages for comparison dialog
+          selectedCoverages: applicableCoverages,
+        }
+      }
+      
+      // Fallback for mock plans (shouldn't happen with API data)
+      const factor = idvChoice === "min" ? 0.95 : idvChoice === "max" ? 1.05 : 1
+      const NCB_PCT = 20
+      const GST_PCT = 18
+
       const base = Math.round(p.price * factor)
-      const addonsPrice = addonTotal
-      const ncb = Math.round((base + addonsPrice) * (NCB_PCT / 100))
+      const ncb = Math.round(base * (NCB_PCT / 100))
       const discount = p.discountPct ? Math.round(base * (p.discountPct / 100)) : 0
-      const subtotal = Math.max(0, base + addonsPrice - ncb - discount)
+      const subtotal = Math.max(0, base - ncb - discount)
       const gst = Math.round(subtotal * (GST_PCT / 100))
       const total = subtotal + gst
 
@@ -276,7 +661,7 @@ export default function PlansPage() {
         price: total,
         breakdown: {
           base,
-          addons: addonsPrice,
+          addons: 0,
           ncbPct: NCB_PCT,
           ncb,
           discount,
@@ -285,9 +670,10 @@ export default function PlansPage() {
           gst,
           total,
         },
+        applicableCoverages: [],
       }
     })
-  }, [idvChoice, idvSlider, addons, planTypeFilter])
+  }, [apiPlans, planTypeFilter, selectedCoverages, idvChoice, idvSlider])
 
   const toggle = (id: string) => {
     setSelected((s) => {
@@ -297,14 +683,36 @@ export default function PlansPage() {
     })
   }
 
-  const router = useRouter()
+  // Toggle global coverage selection
+  const toggleCoverage = (coverageCode: string) => {
+    setSelectedCoverages(prev => {
+      const isSelected = prev.includes(coverageCode)
+      
+      if (isSelected) {
+        return prev.filter(c => c !== coverageCode)
+      } else {
+        return [...prev, coverageCode]
+      }
+    })
+  }
+
+  // Clear all selected coverages
+  const clearAllCoverages = () => {
+    setSelectedCoverages([])
+  }
+
   const handleBuy = (id: string) => {
     const p = plans.find((x) => x.id === id)
     if (!p) return
     try {
       const vehicle =
         typeof window !== "undefined" ? JSON.parse(window.localStorage.getItem("vehicle.selected") || "null") : null
-      const payload = { plan: p, addons, vehicle, ts: Date.now() }
+      const payload = { 
+        plan: p, 
+        selectedCoverages: p.applicableCoverages || [], // Store applicable coverages for this insurer
+        vehicle, 
+        ts: Date.now() 
+      }
       if (typeof window !== "undefined") {
         window.localStorage.setItem("selectedCheckout", JSON.stringify(payload))
       }
@@ -314,6 +722,37 @@ export default function PlansPage() {
     router.push("/proposal")
   }
 
+  // Refetch quotes on page load/refresh if not available
+  useEffect(() => {
+    // Only run on mount
+    refetchQuotes()
+  }, []) // Empty dependency array - only run once on mount
+
+  // Check if we need to show empty state
+  useEffect(() => {
+    console.log('🔍 Plans page check - API plans:', apiPlans.length, 'Loading:', loading)
+    console.log('🔍 Redux quotesData:', JSON.stringify(quotesData, null, 2))
+    
+    if (apiPlans.length === 0 && !loading && !isRefetching) {
+      const hasQuotes = quotesData.comprehensive?.quotes?.length || 
+                       quotesData.ownDamage?.quotes?.length || 
+                       quotesData.thirdParty?.quotes?.length
+      
+      console.log('🔍 Has quotes?', hasQuotes)
+      
+      if (!hasQuotes) {
+        console.warn('⚠️ No quotes available in Redux state - showing fallback message')
+        // Don't show toast immediately, give time for data to load
+        const timer = setTimeout(() => {
+          if (apiPlans.length === 0) {
+            toast.info("Fetching insurance quotes... If this persists, please go back and try again.", { id: 'no-quotes' })
+          }
+        }, 2000)
+        return () => clearTimeout(timer)
+      }
+    }
+  }, [apiPlans, loading, quotesData, isRefetching])
+
   return (
     <main className="min-h-[100svh] relative overflow-hidden">
       {/* Background Pattern */}
@@ -321,6 +760,23 @@ export default function PlansPage() {
       
       {/* Background Illustrations */}
       <BackgroundIllustration variant="plans" />
+
+      {/* Loading Overlay */}
+      {(loading || isRefetching) && (
+        <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center">
+          <div className="bg-card border border-border/50 rounded-2xl p-8 shadow-2xl max-w-md mx-4">
+            <div className="flex flex-col items-center gap-4">
+              <Loader2 className="size-12 animate-spin text-primary" />
+              <div className="text-center space-y-2">
+                <h3 className="text-lg font-bold">Fetching Insurance Quotes</h3>
+                <p className="text-sm text-muted-foreground">
+                  Please wait while we get the best quotes for you...
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       
       <header className="relative border-b backdrop-blur-md bg-background/80 sticky top-0 z-50 shadow-sm">
         <div className="mx-auto max-w-screen-xl px-4 py-4 flex items-center justify-between">
@@ -353,7 +809,7 @@ export default function PlansPage() {
               <p className="text-xs text-muted-foreground mt-2">Choose your coverage type</p>
             </div>
 
-            {/* Right: Plan Count and Type Selector */}
+            {/* Right: Plan Count, Refresh Button, and Type Selector */}
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20">
                 <Sparkles className="size-3 text-primary flex-shrink-0" />
@@ -434,35 +890,13 @@ export default function PlansPage() {
 
         <div className="grid gap-6 md:grid-cols-[320px_1fr]">
           <div className="hidden md:block">
-            <AddonsSidebar 
-              selected={addons} 
-              onChange={setAddons}
-              idvComponent={
-                planTypeFilter !== "third-party" ? (
-                  <IDVAdjustmentDialog
-                    currentIDV={plans[0]?.idv || 525000}
-                    idvChoice={idvChoice}
-                    idvSlider={idvSlider}
-                    onIDVChange={(choice, slider) => {
-                      setIdvChoice(choice)
-                      setIdvSlider(slider)
-                    }}
-                  />
-                ) : undefined
-              }
-            />
-          </div>
-
-          <div className="space-y-6 animate-slide-up">
-            {/* Mobile Addons Panel */}
-            <div className="md:hidden">
-              <div className="grid grid-cols-2 gap-3">
-              <AddonsPanel selected={addons} onChange={setAddons} />
-            
-                {/* Mobile IDV Adjustment */}
-            {planTypeFilter !== "third-party" && (
-                  <div className="rounded-xl border border-border bg-elevated shadow-sm p-3">
-                    <div className="text-sm font-bold mb-2">Vehicle Value</div>
+            {/* Sidebar with IDV and Coverage Selector */}
+            <div className="space-y-3">
+              {/* IDV Adjustment */}
+              {planTypeFilter !== "third-party" && (
+                <div className="sticky top-16 space-y-3">
+                  <div className="rounded-xl border border-border bg-elevated shadow-sm p-4">
+                    <div className="text-base font-bold mb-3">Vehicle Value</div>
                     <IDVAdjustmentDialog
                       currentIDV={plans[0]?.idv || 525000}
                       idvChoice={idvChoice}
@@ -473,12 +907,55 @@ export default function PlansPage() {
                       }}
                     />
                   </div>
-                )}
-              </div>
+                </div>
+              )}
+              
+              {/* Coverage Selector */}
+              <CoverageSelector
+                selectedCoverages={selectedCoverages}
+                onToggle={toggleCoverage}
+                onClearAll={clearAllCoverages}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-6 animate-slide-up">
+            {/* Mobile Coverage Selector & IDV Adjustment */}
+            <div className="md:hidden space-y-3">
+              {/* Coverage Selector - Mobile Sheet */}
+              <CoverageSelector
+                selectedCoverages={selectedCoverages}
+                onToggle={toggleCoverage}
+                onClearAll={clearAllCoverages}
+              />
+              
+              {/* IDV Adjustment */}
+              {planTypeFilter !== "third-party" && (
+                <div className="rounded-xl border border-border bg-elevated shadow-sm p-3">
+                  <div className="text-sm font-bold mb-2">Vehicle Value</div>
+                  <IDVAdjustmentDialog
+                    currentIDV={plans[0]?.idv || 525000}
+                    idvChoice={idvChoice}
+                    idvSlider={idvSlider}
+                    onIDVChange={(choice, slider) => {
+                      setIdvChoice(choice)
+                      setIdvSlider(slider)
+                    }}
+                  />
+                </div>
+              )}
             </div>
 
             {/* Plans Grid with Type Separators */}
-            {planTypeFilter === "all" ? (
+            {plans.length === 0 && !loading && !isRefetching ? (
+              // Empty state when no plans are available
+              <NoQuotesEmptyState 
+                onRetry={refetchQuotes}
+                onContactSupport={() => {
+                  toast.info("Contact support at support@insurance.com or call 1800-XXX-XXXX")
+                }}
+              />
+            ) : planTypeFilter === "all" ? (
               // Grouped view with separators when showing all plans
               <div key={planTypeFilter} className="space-y-6">
                 {/* Comprehensive Plans */}
@@ -497,16 +974,20 @@ export default function PlansPage() {
                       </div>
                       <div className="flex-1 h-px bg-border" />
                     </div>
-                    <div className="grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    <div className={theme.planCardLayout === "horizontal" 
+                      ? "grid gap-3 grid-cols-1" 
+                      : "grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                    }>
                       {plans.filter(p => p.planType === "comprehensive").map((p, idx) => (
                         <div key={p.id} className="animate-slide-right" style={{ animationDelay: `${idx * 50}ms` }}>
-                          <PlanCard
+                          <PlanCardComponent
                             plan={p}
                             checked={selected.includes(p.id)}
                             onToggle={toggle}
                             onView={() => {}}
                             onBuy={handleBuy}
-                            appliedAddons={addons}
+                            selectedCoverages={p.applicableCoverages || []}
+                            globalCoverages={selectedCoverages}
                           />
                         </div>
                       ))}
@@ -530,16 +1011,20 @@ export default function PlansPage() {
                       </div>
                       <div className="flex-1 h-px bg-border" />
                     </div>
-                    <div className="grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    <div className={theme.planCardLayout === "horizontal" 
+                      ? "grid gap-3 grid-cols-1" 
+                      : "grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                    }>
                       {plans.filter(p => p.planType === "third-party").map((p, idx) => (
                         <div key={p.id} className="animate-slide-right" style={{ animationDelay: `${idx * 50}ms` }}>
-                          <PlanCard
+                          <PlanCardComponent
                             plan={p}
                             checked={selected.includes(p.id)}
                             onToggle={toggle}
                             onView={() => {}}
                             onBuy={handleBuy}
-                            appliedAddons={addons}
+                            selectedCoverages={p.applicableCoverages || []}
+                            globalCoverages={selectedCoverages}
                           />
                         </div>
                       ))}
@@ -563,16 +1048,20 @@ export default function PlansPage() {
                       </div>
                       <div className="flex-1 h-px bg-border" />
                     </div>
-                    <div className="grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    <div className={theme.planCardLayout === "horizontal" 
+                      ? "grid gap-3 grid-cols-1" 
+                      : "grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                    }>
                       {plans.filter(p => p.planType === "own-damage").map((p, idx) => (
                         <div key={p.id} className="animate-slide-right" style={{ animationDelay: `${idx * 50}ms` }}>
-                  <PlanCard
+                  <PlanCardComponent
                     plan={p}
                     checked={selected.includes(p.id)}
                     onToggle={toggle}
                     onView={() => {}}
                     onBuy={handleBuy}
-                    appliedAddons={addons}
+                    selectedCoverages={p.applicableCoverages || []}
+                    globalCoverages={selectedCoverages}
                   />
                 </div>
               ))}
@@ -582,23 +1071,41 @@ export default function PlansPage() {
               </div>
             ) : (
               // Simple grid view for filtered plans
-              <div 
-                key={planTypeFilter} 
-                className="grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-              >
-                {plans.map((p, idx) => (
-                  <div key={p.id} className="animate-slide-right" style={{ animationDelay: `${idx * 50}ms` }}>
-                    <PlanCard
-                      plan={p}
-                      checked={selected.includes(p.id)}
-                      onToggle={toggle}
-                      onView={() => {}}
-                      onBuy={handleBuy}
-                      appliedAddons={addons}
-                    />
-                  </div>
-                ))}
-              </div>
+              plans.length === 0 ? (
+                <NoQuotesEmptyState 
+                  planType={
+                    planTypeFilter === "comprehensive" ? "Comprehensive" :
+                    planTypeFilter === "third-party" ? "Third-Party" :
+                    planTypeFilter === "own-damage" ? "Own Damage" : ""
+                  }
+                  onRetry={refetchQuotes}
+                  onContactSupport={() => {
+                    toast.info("Contact support at support@insurance.com or call 1800-XXX-XXXX")
+                  }}
+                />
+              ) : (
+                <div 
+                  key={planTypeFilter} 
+                  className={theme.planCardLayout === "horizontal" 
+                    ? "grid gap-3 grid-cols-1" 
+                    : "grid gap-2 md:gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                  }
+                >
+                  {plans.map((p, idx) => (
+                    <div key={p.id} className="animate-slide-right" style={{ animationDelay: `${idx * 50}ms` }}>
+                      <PlanCardComponent
+                        plan={p}
+                        checked={selected.includes(p.id)}
+                        onToggle={toggle}
+                        onView={() => {}}
+                        onBuy={handleBuy}
+                        selectedCoverages={p.applicableCoverages || []}
+                        globalCoverages={selectedCoverages}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )
             )}
           </div>
         </div>
