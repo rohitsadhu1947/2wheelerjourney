@@ -12,7 +12,7 @@ import { IDVAdjustmentDialog } from "@/components/idv-adjustment-dialog"
 import { CoverageSelector } from "@/components/coverage-selector"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Shield, Info, ShieldCheck, Users, Car, Sparkles, Loader2 } from "lucide-react"
+import { Shield, Info, ShieldCheck, Users, Car, Sparkles, Loader2, Calculator } from "lucide-react"
 import { useAppDispatch, useAppSelector } from "@/lib/store"
 import { fetchAllQuotes, fetchStoredQuotes, setNCBPercentage, setLeadData } from "@/lib/store/slices/vehicleSlice"
 import { toast } from "sonner"
@@ -626,14 +626,14 @@ export default function PlansPage() {
         )
         
         // Calculate premium with applicable coverages
-        const calculated = calculateFinalPremium(p.premiumBreakup, applicableCoverages)
+        const calculated = calculateFinalPremium(p.premiumBreakup, applicableCoverages, p.premium || p.price)
         
         console.log(`📋 Plan ${p.id} - Base: ₹${calculated.basePremium}, Coverages: ₹${calculated.coveragesTotal}, Total: ₹${calculated.total}`)
         
         return {
           ...p,
           // Use calculated price based on applicable coverages
-          price: calculated.total,
+          price: calculated.total || p.price,
           // Store calculation details for display
           calculatedPremium: calculated,
           // Store which coverages from global selection this insurer supports
@@ -754,7 +754,7 @@ export default function PlansPage() {
   }, [apiPlans, loading, quotesData, isRefetching])
 
   return (
-    <main className="min-h-[100svh] relative overflow-hidden">
+    <main className="flex flex-col h-screen overflow-hidden">
       {/* Background Pattern */}
       <div className="absolute inset-0 pattern-dots opacity-30 pointer-events-none" />
       
@@ -778,7 +778,8 @@ export default function PlansPage() {
         </div>
       )}
       
-      <header className="relative border-b backdrop-blur-md bg-background/80 sticky top-0 z-50 shadow-sm">
+      {/* Fixed Header */}
+      <header className="relative border-b backdrop-blur-md bg-background/80 z-50 shadow-sm flex-shrink-0">
         <div className="mx-auto max-w-screen-xl px-4 py-4 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2 group">
             <div className="p-2 rounded-lg bg-gradient-to-br from-primary to-accent shadow-md group-hover:shadow-lg transition-all duration-300 group-hover:scale-105">
@@ -794,29 +795,30 @@ export default function PlansPage() {
         </div>
       </header>
 
-      <section className="relative mx-auto max-w-screen-xl px-2 sm:px-4 py-8 grid gap-6">
-        {/* Vehicle Info Bar */}
-        <VehicleInfoBar />
+      {/* Scrollable Content Area */}
+      <div className="flex-1 overflow-y-auto scroll-smooth">
+        <section className="relative mx-auto max-w-screen-xl px-2 sm:px-4 py-8">
+          {/* Vehicle Info Bar */}
+          <VehicleInfoBar />
 
-        <div className="flex flex-col gap-4 animate-fade-in">
-          {/* Header with Plan Type Filter */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            {/* Left: Title */}
-            <div className="flex-shrink-0">
-              <h1 className="text-3xl md:text-4xl font-bold">
-                Insurance <span className="gradient-text">Plans</span>
-              </h1>
-              <p className="text-xs text-muted-foreground mt-2">Choose your coverage type</p>
-            </div>
-
-            {/* Right: Plan Count, Refresh Button, and Type Selector */}
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20">
-                <Sparkles className="size-3 text-primary flex-shrink-0" />
-                <span className="text-[10px] font-bold text-primary">
-                  {plans.length} {plans.length === 1 ? 'plan' : 'plans'}
-                </span>
+          <div className="flex flex-col gap-4 animate-fade-in mt-6">
+            {/* Header with Plan Type Filter */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+              {/* Left: Title */}
+              <div className="flex-shrink-0">
+                <h1 className="text-3xl md:text-4xl font-bold">
+                  Insurance <span className="gradient-text">Plans</span>
+                </h1>
               </div>
+
+              {/* Right: Plan Count, Refresh Button, and Type Selector */}
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20">
+                  <Sparkles className="size-3 text-primary flex-shrink-0" />
+                  <span className="text-[10px] font-bold text-primary">
+                    {plans.length} {plans.length === 1 ? 'plan' : 'plans'}
+                  </span>
+                </div>
 
               {/* Plan Type Selector */}
               <div className="flex items-center gap-1.5">
@@ -894,9 +896,17 @@ export default function PlansPage() {
             <div className="space-y-3">
               {/* IDV Adjustment */}
               {planTypeFilter !== "third-party" && (
-                <div className="sticky top-16 space-y-3">
+                <div className="flex-shrink-0">
                   <div className="rounded-xl border border-border bg-elevated shadow-sm p-4">
-                    <div className="text-base font-bold mb-3">Vehicle Value</div>
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="p-2 rounded-lg bg-gradient-to-br from-primary/10 to-accent/10 border border-primary/20">
+                        <Calculator className="size-4 text-primary" />
+                      </div>
+                      <div className="flex-1">
+                        <div className="text-base font-bold text-foreground">Vehicle Value</div>
+                        <p className="text-[10px] text-muted-foreground leading-tight">Adjust your IDV for better coverage</p>
+                      </div>
+                    </div>
                     <IDVAdjustmentDialog
                       currentIDV={plans[0]?.idv || 525000}
                       idvChoice={idvChoice}
@@ -932,7 +942,15 @@ export default function PlansPage() {
               {/* IDV Adjustment */}
               {planTypeFilter !== "third-party" && (
                 <div className="rounded-xl border border-border bg-elevated shadow-sm p-3">
-                  <div className="text-sm font-bold mb-2">Vehicle Value</div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <div className="p-1.5 rounded-lg bg-gradient-to-br from-primary/10 to-accent/10 border border-primary/20">
+                      <Calculator className="size-3.5 text-primary" />
+                    </div>
+                    <div className="flex-1">
+                      <div className="text-sm font-bold text-foreground">Vehicle Value</div>
+                      <p className="text-[9px] text-muted-foreground leading-tight">Adjust your IDV</p>
+                    </div>
+                  </div>
                   <IDVAdjustmentDialog
                     currentIDV={plans[0]?.idv || 525000}
                     idvChoice={idvChoice}
@@ -1109,33 +1127,34 @@ export default function PlansPage() {
             )}
           </div>
         </div>
-      </section>
 
-      {/* Trust Section */}
-      <section className="relative mx-auto max-w-screen-xl px-2 sm:px-4 py-12 mb-8">
-        <div className="rounded-2xl border border-border/50 p-8 md:p-12 bg-card backdrop-blur-sm shadow-lg">
-          <div className="text-center space-y-4 mb-8">
-            <h2 className="text-2xl md:text-3xl font-bold">Why Trust SureDrive?</h2>
-            <p className="text-muted-foreground max-w-2xl mx-auto">
-              We work with India's most trusted insurance providers to bring you the best coverage
-            </p>
+        {/* Trust Section */}
+        <section className="relative mx-auto max-w-screen-xl px-2 sm:px-4 py-12 mb-8">
+          <div className="rounded-2xl border border-border/50 p-8 md:p-12 bg-card backdrop-blur-sm shadow-lg">
+            <div className="text-center space-y-4 mb-8">
+              <h2 className="text-2xl md:text-3xl font-bold">Why Trust SureDrive?</h2>
+              <p className="text-muted-foreground max-w-2xl mx-auto">
+                We work with India's most trusted insurance providers to bring you the best coverage
+              </p>
+            </div>
+            <div className="grid md:grid-cols-3 gap-6 text-center">
+              <div className="space-y-2">
+                <div className="text-3xl font-bold text-primary">98%</div>
+                <p className="text-sm text-muted-foreground">Customer Satisfaction</p>
+              </div>
+              <div className="space-y-2">
+                <div className="text-3xl font-bold text-primary">24/7</div>
+                <p className="text-sm text-muted-foreground">Claim Support</p>
+              </div>
+              <div className="space-y-2">
+                <div className="text-3xl font-bold text-primary">3000+</div>
+                <p className="text-sm text-muted-foreground">Network Garages</p>
+              </div>
+            </div>
           </div>
-          <div className="grid md:grid-cols-3 gap-6 text-center">
-            <div className="space-y-2">
-              <div className="text-3xl font-bold text-primary">98%</div>
-              <p className="text-sm text-muted-foreground">Customer Satisfaction</p>
-            </div>
-            <div className="space-y-2">
-              <div className="text-3xl font-bold text-primary">24/7</div>
-              <p className="text-sm text-muted-foreground">Claim Support</p>
-            </div>
-            <div className="space-y-2">
-              <div className="text-3xl font-bold text-primary">3000+</div>
-              <p className="text-sm text-muted-foreground">Network Garages</p>
-            </div>
-          </div>
-        </div>
-      </section>
+        </section>
+        </section>
+      </div>
 
       <CompareBar
         plans={plans}

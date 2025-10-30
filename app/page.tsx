@@ -74,15 +74,13 @@ export default function Page() {
                 </Button>
               </div>
             </CardContent>
-            <div className="p-8 md:p-12 flex items-center animate-scale-in [animation-delay:500ms]">
-              {/* Decorative/illustrative image */}
+            <div className="p-8 md:p-12 flex items-center justify-center animate-scale-in [animation-delay:500ms]">
+              {/* Protection Shield Icon */}
               <div className="relative group">
-                <div className="absolute -inset-4 bg-gradient-to-r from-primary to-accent rounded-2xl blur-xl opacity-25 group-hover:opacity-40 transition-opacity" />
-                <img
-                  src="/hero-illustration-modern.svg"
-                  alt="Illustration of a car protected by an insurance shield"
-                  className="relative w-full h-auto"
-                />
+                <div className="absolute -inset-8 bg-gradient-to-r from-primary to-accent rounded-full blur-3xl opacity-20 group-hover:opacity-30 transition-opacity" />
+                <div className="relative p-16 rounded-3xl bg-gradient-to-br from-primary/5 via-accent/5 to-primary/5 border border-primary/10 group-hover:border-primary/20 transition-all duration-300">
+                  <Shield className="size-64 text-primary drop-shadow-2xl animate-pulse" style={{ animationDuration: '3s' }} />
+                </div>
               </div>
             </div>
           </div>

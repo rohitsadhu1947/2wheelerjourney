@@ -50,7 +50,7 @@ const MOCKS = [
 
 export default function VehiclePage() {
   const dispatch = useAppDispatch()
-  const { loading, error } = useAppSelector(state => state.vehicle)
+  const { vehicleSearchLoading, error } = useAppSelector(state => state.vehicle)
   const [active, setActive] = useState<number | null>(null)
   const [vehicles, setVehicles] = useState<Array<any>>([])
   const [showAdd, setShowAdd] = useState(true)
@@ -301,7 +301,7 @@ export default function VehiclePage() {
               />
             )}
             
-            {loading && (
+            {vehicleSearchLoading && (
               <div className="rounded-2xl border border-border/50 bg-card backdrop-blur-sm p-8 shadow-lg">
                 <div className="flex flex-col items-center justify-center gap-4">
                   <Loader2 className="size-8 animate-spin text-primary" />

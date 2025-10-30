@@ -6,13 +6,13 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+  SheetTrigger,
+} from "@/components/ui/sheet"
 import { getCoverageInfo } from "@/lib/utils/coverage"
 import { Shield, Check, X, Info } from "lucide-react"
 import { type Plan } from "./plan-card"
@@ -55,7 +55,7 @@ export function HorizontalPlanCard({
   ).length
 
   return (
-    <Card className="relative overflow-hidden group hover:shadow-xl transition-all duration-300 border-border/80 bg-card hover:border-primary/30">
+    <Card className="relative overflow-hidden group hover:shadow-xl transition-all duration-300 ease-out border-border/80 bg-card hover:border-primary/30 will-change-transform">
       {/* Checkbox - Top Right */}
       <div className="absolute top-2.5 right-2.5 z-10">
         <Checkbox 
@@ -71,9 +71,9 @@ export function HorizontalPlanCard({
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3">
           {/* Logo + Plan Info */}
           <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 w-full sm:w-auto">
-            {/* Logo - Smaller */}
+            {/* Logo */}
             <div className="flex-shrink-0">
-              <div className="relative flex items-center justify-center size-10 sm:size-12 rounded-lg bg-white border border-border/50 p-1.5 shadow-sm">
+              <div className="relative flex items-center justify-center size-12 sm:size-16 rounded-lg bg-white border border-border/50 p-2 shadow-sm">
                 <img 
                   src={logoUrl} 
                   alt={`${plan.insurer} logo`} 
@@ -118,8 +118,8 @@ export function HorizontalPlanCard({
 
             {/* Action Buttons - Compact */}
             <div className="flex gap-1.5">
-              <Dialog>
-                <DialogTrigger asChild>
+              <Sheet>
+                <SheetTrigger asChild>
                   <Button 
                     variant="outline" 
                     size="sm" 
@@ -128,10 +128,10 @@ export function HorizontalPlanCard({
                   >
                     Details
                   </Button>
-                </DialogTrigger>
+                </SheetTrigger>
                 
-                <DialogContent className="sm:max-w-2xl w-[calc(100%-2rem)] max-h-[85vh] overflow-y-auto scrollbar-hide">
-                  <DialogHeader>
+                <SheetContent className="overflow-y-auto">
+                  <SheetHeader>
                     <div className="flex items-center gap-3">
                       <div className="relative flex items-center justify-center size-16 rounded-lg bg-white border border-border/50 p-2 shadow-sm">
                         <img 
@@ -144,15 +144,15 @@ export function HorizontalPlanCard({
                         />
                       </div>
                       <div className="flex-1">
-                        <DialogTitle className="text-xl font-bold">{plan.insurer}</DialogTitle>
-                        <DialogDescription className="text-xs mt-0.5">
+                        <SheetTitle className="text-xl font-bold">{plan.insurer}</SheetTitle>
+                        <SheetDescription className="text-xs mt-0.5">
                           {plan.settlementRatio}% Claim Settlement • {plan.garages.toLocaleString()} Garages
-                        </DialogDescription>
+                        </SheetDescription>
                       </div>
                     </div>
-                  </DialogHeader>
+                  </SheetHeader>
                   
-                  <div className="grid gap-4">
+                  <div className="grid gap-4 px-6 pb-6">
                     {/* Quick Stats */}
                     <div className="grid grid-cols-2 gap-2">
                       <div className="rounded-lg border border-border/50 bg-muted/20 p-3">
@@ -337,8 +337,8 @@ export function HorizontalPlanCard({
                       Buy This Plan →
                     </Button>
                   </div>
-                </DialogContent>
-              </Dialog>
+                </SheetContent>
+              </Sheet>
               
               <Button 
                 onClick={() => onBuy(plan.id)} 

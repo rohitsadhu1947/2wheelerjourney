@@ -6,13 +6,13 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+  SheetTrigger,
+} from "@/components/ui/sheet"
 import { Switch } from "@/components/ui/switch"
 import { getCoverageInfo, extractUserSelectableCoverages } from "@/lib/utils/coverage"
 
@@ -54,6 +54,7 @@ export type Plan = {
     max: number
     default: number
   }
+  premium?: any,
   premiumBreakup?: {
     basicODPremium?: number
     basicTPPremium?: number
@@ -150,14 +151,14 @@ export function PlanCard({
   return (
     <>
       {/* Mobile Redesigned View */}
-      <Card className="md:hidden relative overflow-hidden group hover:shadow-lg transition-all duration-200 shadow-md border-border/80 bg-card hover:border-primary/30">
+      <Card className="md:hidden relative overflow-hidden group hover:shadow-lg transition-all duration-300 ease-out shadow-md border-border/80 bg-card hover:border-primary/30 will-change-transform">
         <CardHeader className="p-2.5 pb-2">
           {/* Top Row */}
           <div className="flex items-start gap-2.5">
             <img 
               src={logoUrl} 
               alt={`${plan.insurer} logo`} 
-              className="size-14 rounded-lg object-contain bg-white border border-border/50 p-2 flex-shrink-0"
+              className="size-16 rounded-lg object-contain bg-white border border-border/50 p-2 flex-shrink-0"
               onError={(e) => {
                 e.currentTarget.src = "/insurer-logo.jpg"
               }}
@@ -225,14 +226,14 @@ export function PlanCard({
 
           {/* Action Buttons */}
           <div className="flex gap-1.5">
-            <Dialog>
-              <DialogTrigger asChild>
+            <Sheet>
+              <SheetTrigger asChild>
                 <Button variant="outline" size="sm" onClick={() => onView(plan.id)} className="flex-1 h-8 text-[11px] font-medium">
                   Details
                 </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-2xl w-[calc(100%-2rem)] max-h-[85vh] overflow-y-auto scrollbar-hide">
-                <DialogHeader>
+              </SheetTrigger>
+              <SheetContent className="overflow-y-auto">
+                <SheetHeader>
                   <div className="flex items-center gap-3">
                     <div className="relative flex items-center justify-center size-16 rounded-lg bg-white border border-border/50 p-2 shadow-sm">
                       <img 
@@ -245,15 +246,15 @@ export function PlanCard({
                       />
                     </div>
                     <div className="flex-1">
-                      <DialogTitle className="text-xl font-bold">{plan.insurer}</DialogTitle>
-                      <DialogDescription className="text-xs mt-0.5">
+                      <SheetTitle className="text-xl font-bold">{plan.insurer}</SheetTitle>
+                      <SheetDescription className="text-xs mt-0.5">
                         {plan.settlementRatio}% Claim Settlement • {plan.garages.toLocaleString()} Garages
-                      </DialogDescription>
+                      </SheetDescription>
                     </div>
                   </div>
-                </DialogHeader>
+                </SheetHeader>
                 
-                <div className="grid gap-4">
+                <div className="grid gap-4 px-6 pb-6">
                   {/* Quick Stats */}
                   <div className="grid grid-cols-2 gap-2">
                     <div className="rounded-lg border border-border/50 bg-muted/20 p-3">
@@ -421,8 +422,8 @@ export function PlanCard({
                     Buy This Plan →
                   </Button>
                 </div>
-              </DialogContent>
-            </Dialog>
+              </SheetContent>
+            </Sheet>
             <Button onClick={() => onBuy(plan.id)} size="sm" className="flex-1 h-8 text-[11px] shadow-md font-semibold rounded-md">
               Buy Now →
             </Button>
@@ -431,7 +432,7 @@ export function PlanCard({
       </Card>
 
       {/* Desktop/Tablet View - Keep original design */}
-      <Card className="hidden md:flex relative overflow-hidden flex-col group hover:shadow-lg transition-all duration-200 h-full shadow-md border-border/80 bg-card hover:border-primary/30">
+      <Card className="hidden md:flex relative overflow-hidden flex-col group hover:shadow-lg transition-all duration-300 ease-out h-full shadow-md border-border/80 bg-card hover:border-primary/30 will-change-transform">
         {/* Checkbox - Top Right */}
         <div className="absolute top-2 right-2 z-10">
           <Checkbox 
@@ -446,7 +447,7 @@ export function PlanCard({
           {/* Header - Logo and Insurer */}
           <CardHeader className="pb-2 pt-3">
           <div className="flex flex-col items-center text-center gap-2">
-            <div className="relative flex items-center justify-center size-20 rounded-xl bg-white border-2 border-border/50 p-2.5 shadow-sm">
+            <div className="relative flex items-center justify-center size-24 rounded-xl bg-white border-2 border-border/50 p-3 shadow-sm">
               <img 
                 src={logoUrl} 
                 alt={`${plan.insurer} logo`} 
@@ -511,14 +512,14 @@ export function PlanCard({
           <Button onClick={() => onBuy(plan.id)} size="sm" className="w-full shadow-lg font-semibold text-xs h-8 rounded-md">
             Buy Now →
           </Button>
-          <Dialog>
-            <DialogTrigger asChild>
+          <Sheet>
+            <SheetTrigger asChild>
               <Button variant="ghost" size="sm" onClick={() => onView(plan.id)} className="w-full text-[11px] h-7 hover:bg-primary/5">
                 View Details
               </Button>
-            </DialogTrigger>
-          <DialogContent className="sm:max-w-2xl w-[calc(100%-2rem)] max-h-[85vh] overflow-y-auto scrollbar-hide">
-            <DialogHeader>
+            </SheetTrigger>
+          <SheetContent className="overflow-y-auto">
+            <SheetHeader>
               <div className="flex items-center gap-3">
                 <div className="relative flex items-center justify-center size-16 rounded-lg bg-white border border-border/50 p-2 shadow-sm">
                   <img 
@@ -531,15 +532,15 @@ export function PlanCard({
                   />
                 </div>
                 <div className="flex-1">
-                  <DialogTitle className="text-xl font-bold">{plan.insurer}</DialogTitle>
-                  <DialogDescription className="text-xs mt-0.5">
+                  <SheetTitle className="text-xl font-bold">{plan.insurer}</SheetTitle>
+                  <SheetDescription className="text-xs mt-0.5">
                     {plan.settlementRatio}% Claim Settlement • {plan.garages.toLocaleString()} Garages
-                  </DialogDescription>
+                  </SheetDescription>
                 </div>
               </div>
-            </DialogHeader>
+            </SheetHeader>
             
-            <div className="grid gap-4">
+            <div className="grid gap-4 px-6 pb-6">
               {/* Quick Stats */}
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-lg border border-border/50 bg-muted/20 p-3">
@@ -749,8 +750,8 @@ export function PlanCard({
                 Buy This Plan →
               </Button>
             </div>
-          </DialogContent>
-          </Dialog>
+          </SheetContent>
+          </Sheet>
         </div>
       </div>
     </Card>

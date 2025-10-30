@@ -10,11 +10,24 @@ import { BackgroundIllustration } from "@/components/background-illustration"
 import { Shield, CheckCircle2, User, Car, FileText, ArrowRight, AlertCircle, ChevronDown, ChevronUp, CalendarIcon, Edit2, Save, X, Lock } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { RazorpayPopup } from "@/components/razorpay-popup"
+import { DocumentUploadDialog } from "@/components/document-upload-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
 import { format } from "date-fns"
 import { ADDONS } from "@/components/addons-panel"
+import { DateOfBirthPicker } from "@/components/ui/specialized-date-pickers"
+import { getInsurerFlow, shouldShowCustomerPopup } from "@/lib/constants/insurer-flows"
+
+// Insurer logo mapping - Using CloudFront CDN URLs
+const INSURER_LOGOS: Record<string, string> = {
+  "ICICI Lombard": "https://d31gd4xu0lbu1j.cloudfront.net/companyLogos/15_ICIC_LOMBARD.png",
+  "Digit Insurance": "https://d31gd4xu0lbu1j.cloudfront.net/companyLogos/12_godigit.jpg",
+  "HDFC ERGO": "https://d31gd4xu0lbu1j.cloudfront.net/companyLogos/14_HDFC_ERGO.png",
+  "Bajaj Allianz": "https://d31gd4xu0lbu1j.cloudfront.net/companyLogos/16_Bajaj_Allianz.png",
+  "Kotak General Insurance": "https://d31gd4xu0lbu1j.cloudfront.net/companyLogos/30_kotakLife.png",
+  "Tata AIG": "https://d31gd4xu0lbu1j.cloudfront.net/companyLogos/22_TATA_AIG.png",
+}
 
 type IDType = "pan" | "aadhaar" | "passport" | "voter-id"
 
@@ -93,6 +106,11 @@ export default function ProposalPage() {
   const [isLoadingCustomer, setIsLoadingCustomer] = useState(false)
   const [showRazorpay, setShowRazorpay] = useState(false)
   const [isEditingVehicle, setIsEditingVehicle] = useState(false)
+  const [showDocumentUpload, setShowDocumentUpload] = useState(false)
+  const [isSubmittingProposal, setIsSubmittingProposal] = useState(false)
+  const [proposalSubmitted, setProposalSubmitted] = useState(false)
+  const [paymentTransactionId, setPaymentTransactionId] = useState<string>("")
+  const [insurerCode, setInsurerCode] = useState<string>("")
 
   useEffect(() => {
     try {
@@ -108,6 +126,29 @@ export default function ProposalPage() {
           vehicleData = JSON.parse(vehicleRaw)
         }
         
+        // Get insurer code from plan
+        const planInsurerCode = parsed.plan?.insurerCode || ""
+        setInsurerCode(planInsurerCode)
+        
+        // Check insurer flow configuration
+        const insurerFlow = getInsurerFlow(planInsurerCode)
+        const showPopup = shouldShowCustomerPopup(planInsurerCode)
+        
+        console.log('🏢 Insurer Flow:', {
+          insurerCode: planInsurerCode,
+          flowType: insurerFlow?.flowType,
+          showCustomerPopupFirst: showPopup,
+        })
+        
+        // Set initial step based on insurer flow
+        if (showPopup) {
+          // ICICI flow - show popup first
+          setStep("basic")
+        } else {
+          // Digit flow - skip popup, show form directly
+          setStep("complete")
+        }
+        
         // Pre-fill customer name from vehicle data if available
         const initialCustomer: Customer = {
           fullName: vehicleData?.customerName || vehicleData?.ownerName || "",
@@ -117,22 +158,33 @@ export default function ProposalPage() {
         // Extract previous policy details from vehicle data
         let initialOdPolicy: PolicyDetails = {}
         let initialTpPolicy: PolicyDetails = {}
+        let initialPolicyType: PreviousPolicyType = "comprehensive"
         
         if (vehicleData?._rawData?.previousPolicyDetails) {
           const prevPolicy = vehicleData._rawData.previousPolicyDetails
           
-          // Map insurer code to name (you can expand this mapping)
+          // Map insurer code to name
           const insurerCodeMap: Record<string, string> = {
             "ICICI_DIGITAL": "ICICI Lombard",
+            "ICICI_LOMBARD": "ICICI Lombard",
             "DIGIT": "Digit Insurance",
             "HDFC_ERGO": "HDFC ERGO",
             "BAJAJ": "Bajaj Allianz",
+            "BAJAJ_ALLIANZ": "Bajaj Allianz",
             "KOTAK": "Kotak General Insurance",
             "TATA_AIG": "Tata AIG",
           }
           
-          const insurerName = insurerCodeMap[prevPolicy.insurerCode] || prevPolicy.insurerCode || ""
+          const insurerName = insurerCodeMap[prevPolicy.insurerCode || prevPolicy.prevInsurerCode] || prevPolicy.insurerCode || prevPolicy.prevInsurerCode || ""
           const policyNumber = prevPolicy.policyNumber || ""
+          
+          // Determine policy type from planType
+          const planType = prevPolicy.planType || ""
+          if (planType.includes("1TP") || planType.includes("TP")) {
+            initialPolicyType = "third-party"
+          } else {
+            initialPolicyType = "comprehensive"
+          }
           
           // Format dates from DD-MM-YYYY or DD/MM/YYYY to YYYY-MM-DD for input[type="date"]
           const formatDateForInput = (dateStr: string) => {
@@ -150,7 +202,7 @@ export default function ProposalPage() {
             }
           }
           
-          const odExpiryDate = formatDateForInput(prevPolicy.validTill || "")
+          const odExpiryDate = formatDateForInput(prevPolicy.odExpiryDate || prevPolicy.validTill || "")
           const tpExpiryDate = formatDateForInput(prevPolicy.tpExpiryDate || prevPolicy.validTill || "")
           
           // Use same details for both OD and TP
@@ -170,7 +222,7 @@ export default function ProposalPage() {
         setData(parsed)
         setCustomer({ ...initialCustomer, ...(parsed.customer || {}) })
         setVehicle(parsed.vehicle || { regNumber: "" })
-        setPolicyType(parsed.previousPolicy?.policyType || "comprehensive")
+        setPolicyType(parsed.previousPolicy?.policyType || initialPolicyType)
         setOdPolicy({ ...initialOdPolicy, ...(parsed.previousPolicy?.odPolicy || {}) })
         setTpPolicy({ ...initialTpPolicy, ...(parsed.previousPolicy?.tpPolicy || {}) })
       } else {
@@ -182,13 +234,86 @@ export default function ProposalPage() {
   }, [router])
 
   const price = useMemo(() => {
-    const bd = (data as any)?.plan?.breakdown
-    if (bd) {
-      const { base = 0, addons = 0, ncb = 0, discount = 0, subtotal = 0, gst = 0, total = 0 } = bd
-      return { base, addons, ncb, discount, subtotal, gst, total }
+    const plan = (data as any)?.plan
+    
+    // Try to use calculatedPremium first (from API with dynamic coverages)
+    if (plan?.calculatedPremium) {
+      const calc = plan.calculatedPremium
+      const ncb = Math.abs(plan.premiumBreakup?.noClaimBonus || 0)
+      const ncbPercentage = plan.premiumBreakup?.ncbPercentage || 0
+      const baseOD = plan.premiumBreakup?.basicODPremium || 0
+      const baseTP = plan.premiumBreakup?.basicTPPremium || 0
+      
+      return {
+        base: calc.basePremium || 0,
+        baseOD: baseOD,
+        baseTP: baseTP,
+        addons: calc.coveragesTotal || 0,
+        ncb: ncb,
+        ncbPct: ncbPercentage,
+        discount: 0,
+        subtotal: calc.subtotal || 0,
+        gst: calc.gst || 0,
+        gstPct: 18,
+        total: calc.total || plan.price || 0,
+      }
     }
-    const total = Number((data as any)?.plan?.price || 0)
-    return { base: total, addons: 0, ncb: 0, discount: 0, subtotal: total, gst: 0, total }
+    
+    // Try to use premiumBreakup (from API)
+    if (plan?.premiumBreakup) {
+      const pb = plan.premiumBreakup
+      const baseOD = pb.basicODPremium || 0
+      const baseTP = pb.basicTPPremium || 0
+      const basePremium = baseOD + baseTP
+      const ncb = Math.abs(pb.noClaimBonus || 0)
+      const gst = pb.gst || 0
+      const total = plan.price || 0
+      
+      // Calculate coverages total from coverages array
+      const coveragesTotal = pb.coverages?.reduce((sum: number, c: any) => sum + (c.coverageAmount || 0), 0) || 0
+      
+      // Calculate subtotal (before GST)
+      const subtotal = total - gst
+      
+      return {
+        base: basePremium,
+        baseOD: baseOD,
+        baseTP: baseTP,
+        addons: coveragesTotal,
+        ncb: ncb,
+        ncbPct: pb.ncbPercentage || 0,
+        discount: 0,
+        subtotal: subtotal,
+        gst: gst,
+        gstPct: 18,
+        total: total,
+      }
+    }
+    
+    // Fallback: Try legacy breakdown field
+    if (plan?.breakdown) {
+      const { base = 0, addons = 0, ncb = 0, discount = 0, subtotal = 0, gst = 0, total = 0, ncbPct = 0, gstPct = 18 } = plan.breakdown
+      return { base, baseOD: 0, baseTP: 0, addons, ncb, ncbPct, discount, subtotal, gst, gstPct, total }
+    }
+    
+    // Last resort: Calculate from total price
+    const total = Number(plan?.price || 0)
+    const gst = Math.round(total * 0.1525) // GST is ~15.25% of total (18% of subtotal)
+    const subtotal = total - gst
+    
+    return { 
+      base: subtotal, 
+      baseOD: 0,
+      baseTP: 0,
+      addons: 0, 
+      ncb: 0, 
+      ncbPct: 0,
+      discount: 0, 
+      subtotal: subtotal, 
+      gst: gst, 
+      gstPct: 18,
+      total: total 
+    }
   }, [data])
 
   const hasPersonalAccident = useMemo(() => {
@@ -404,6 +529,13 @@ export default function ProposalPage() {
   function handleContinue() {
     if (!data) return
 
+    const insurerFlow = getInsurerFlow(insurerCode)
+    
+    if (!insurerFlow) {
+      alert("Unsupported insurer. Please contact support.")
+      return
+    }
+
     // Validate required fields
     if (!customer.fullName || !customer.dateOfBirth || !customer.idType || !customer.idNumber || !customer.email || !customer.phone) {
       alert("Please fill all required customer details")
@@ -428,12 +560,577 @@ export default function ProposalPage() {
       vehicle,
       previousPolicy: { policyType, odPolicy, tpPolicy },
     }
+    
     try {
       localStorage.setItem("selectedCheckout", JSON.stringify(next))
       setData(next)
-      setShowRazorpay(true)
+      
+      // Route based on insurer flow
+      if (insurerFlow.flowType === 'ICICI_FLOW') {
+        // ICICI: Show Razorpay → Pay → Submit Proposal
+        setShowRazorpay(true)
+      } else if (insurerFlow.flowType === 'DIGIT_FLOW') {
+        // Digit: Submit Proposal → CKYC → (NSTP if needed) → Pay → Map Transaction
+        handleDigitProposalSubmission()
+      } else {
+        alert("Unknown flow type. Please contact support.")
+      }
     } catch (error) {
       alert("Failed to save data. Please try again.")
+    }
+  }
+
+  // ICICI Flow: Payment Success → Submit Proposal with Transaction ID
+  async function handleICICIPaymentSuccess(paymentData: {
+    razorpay_payment_id: string
+    razorpay_order_id: string
+    razorpay_signature: string
+  }) {
+    console.log('💳 ICICI Payment Success:', paymentData)
+    setPaymentTransactionId(paymentData.razorpay_payment_id)
+    
+    // Submit proposal with payment transaction ID
+    await submitProposal(paymentData.razorpay_payment_id)
+  }
+
+  // Digit Flow: Submit Proposal First (without payment)
+  async function handleDigitProposalSubmission() {
+    setIsSubmittingProposal(true)
+    
+    try {
+      await submitProposal(null) // No payment ID yet for Digit
+      setProposalSubmitted(true)
+      
+      // Now call CKYC STP
+      await handleDigitCKYCVerification()
+    } catch (error: any) {
+      console.error('❌ Digit proposal submission failed:', error)
+      alert(error.message || 'Failed to submit proposal. Please try again.')
+      setIsSubmittingProposal(false)
+    }
+  }
+
+  // Digit Flow: CKYC STP Verification
+  async function handleDigitCKYCVerification() {
+    if (!data?.plan) return
+
+    const planData = data.plan
+    
+    // Get IDs from localStorage
+    let clientLeadId, quoteId
+    try {
+      const leadDataStr = localStorage.getItem('lead.data')
+      if (leadDataStr) {
+        const leadData = JSON.parse(leadDataStr)
+        clientLeadId = leadData.clientLeadId
+      }
+      
+      const quotesStorageStr = localStorage.getItem('quotes.ids')
+      if (quotesStorageStr) {
+        const quotesStorage = JSON.parse(quotesStorageStr)
+        const planType = planData.planType
+        if (planType === 'comprehensive') {
+          quoteId = quotesStorage.comprehensive
+        } else if (planType === 'own-damage') {
+          quoteId = quotesStorage.ownDamage
+        } else if (planType === 'third-party') {
+          quoteId = quotesStorage.thirdParty
+        }
+      }
+    } catch (e) {
+      console.error('Failed to get IDs:', e)
+    }
+
+    if (!clientLeadId || !quoteId) {
+      alert('Missing lead or quote information. Please try again.')
+      setIsSubmittingProposal(false)
+      return
+    }
+
+    try {
+      // Map idType to API format
+      const idTypeMap: Record<string, string> = {
+        "pan": "PAN",
+        "aadhaar": "AADHAAR",
+        "passport": "PASSPORT",
+        "voter-id": "VOTER_ID",
+      }
+
+      const dobFormatted = customer.dateOfBirth ? format(new Date(customer.dateOfBirth), "dd/MM/yyyy") : ""
+
+      const ckycPayload = {
+        clientLeadId,
+        quoteId,
+        quotePlanId: planData.quotePlanId,
+        insurerCode,
+        customerDetails: {
+          fullName: customer.fullName?.trim(),
+          dobOrDoi: dobFormatted,
+          gender: customer.gender,
+          idType: idTypeMap[customer.idType || 'pan'] || "PAN",
+          idNumber: customer.idNumber?.trim(),
+        },
+      }
+
+      console.log('🔐 Calling CKYC STP verification...')
+
+      const response = await fetch('/api/ckyc/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(ckycPayload),
+      })
+
+      const result = await response.json()
+
+      if (!response.ok || !result.success) {
+        // CKYC STP failed - show document upload dialog
+        console.log('⚠️ CKYC STP failed, showing document upload...')
+        setIsSubmittingProposal(false)
+        setShowDocumentUpload(true)
+        return
+      }
+
+      console.log('✅ CKYC STP successful')
+      setIsSubmittingProposal(false)
+      
+      // CKYC successful - show Razorpay
+      setShowRazorpay(true)
+    } catch (error: any) {
+      console.error('❌ CKYC verification error:', error)
+      // On error, show document upload
+      setIsSubmittingProposal(false)
+      setShowDocumentUpload(true)
+    }
+  }
+
+  // Digit Flow: NSTP Document Upload
+  async function handleDocumentUpload(documentData: {
+    documentType: string
+    base64FrontImage: string
+    base64BackImage: string
+  }) {
+    if (!data?.plan) return
+
+    const planData = data.plan
+    
+    // Get IDs from localStorage
+    let clientLeadId, quoteId
+    try {
+      const leadDataStr = localStorage.getItem('lead.data')
+      if (leadDataStr) {
+        const leadData = JSON.parse(leadDataStr)
+        clientLeadId = leadData.clientLeadId
+      }
+      
+      const quotesStorageStr = localStorage.getItem('quotes.ids')
+      if (quotesStorageStr) {
+        const quotesStorage = JSON.parse(quotesStorageStr)
+        const planType = planData.planType
+        if (planType === 'comprehensive') {
+          quoteId = quotesStorage.comprehensive
+        } else if (planType === 'own-damage') {
+          quoteId = quotesStorage.ownDamage
+        } else if (planType === 'third-party') {
+          quoteId = quotesStorage.thirdParty
+        }
+      }
+    } catch (e) {
+      console.error('Failed to get IDs:', e)
+    }
+
+    if (!clientLeadId || !quoteId) {
+      alert('Missing lead or quote information. Please try again.')
+      return
+    }
+
+    setIsSubmittingProposal(true)
+
+    try {
+      const dobFormatted = customer.dateOfBirth ? format(new Date(customer.dateOfBirth), "dd/MM/yyyy") : ""
+
+      const nstpPayload = {
+        insurerCode,
+        clientLeadId,
+        quoteId,
+        quotePlanId: planData.quotePlanId,
+        documentDetails: documentData,
+        customerDetails: {
+          fullName: customer.fullName,
+          mobileNumber: customer.phone,
+          dateOfBirth: dobFormatted,
+          gender: customer.gender,
+        },
+      }
+
+      console.log('📄 Calling NSTP CKYC with documents...')
+
+      const response = await fetch('/api/ckyc/nstp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nstpPayload),
+      })
+
+      const result = await response.json()
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'NSTP CKYC verification failed')
+      }
+
+      console.log('✅ NSTP CKYC successful')
+      setShowDocumentUpload(false)
+      setIsSubmittingProposal(false)
+      
+      // Show Razorpay after successful NSTP
+      setShowRazorpay(true)
+    } catch (error: any) {
+      console.error('❌ NSTP CKYC error:', error)
+      alert(error.message || 'Document verification failed. Please try again.')
+      setIsSubmittingProposal(false)
+    }
+  }
+
+  // Digit Flow: Payment Success → Map Transaction
+  async function handleDigitPaymentSuccess(paymentData: {
+    razorpay_payment_id: string
+    razorpay_order_id: string
+    razorpay_signature: string
+  }) {
+    console.log('💳 Digit Payment Success:', paymentData)
+    setPaymentTransactionId(paymentData.razorpay_payment_id)
+    
+    // Map transaction to policy
+    await mapTransactionToPolicy(paymentData.razorpay_payment_id)
+  }
+
+  // Submit Proposal API
+  async function submitProposal(transactionId: string | null) {
+    if (!data?.plan) return
+
+    const planData = data.plan
+    
+    // Get IDs
+    let clientLeadId, quoteId
+    try {
+      const leadDataStr = localStorage.getItem('lead.data')
+      if (leadDataStr) {
+        const leadData = JSON.parse(leadDataStr)
+        clientLeadId = leadData.clientLeadId
+      }
+      
+      const quotesStorageStr = localStorage.getItem('quotes.ids')
+      if (quotesStorageStr) {
+        const quotesStorage = JSON.parse(quotesStorageStr)
+        const planType = planData.planType
+        if (planType === 'comprehensive') {
+          quoteId = quotesStorage.comprehensive
+        } else if (planType === 'own-damage') {
+          quoteId = quotesStorage.ownDamage
+        } else if (planType === 'third-party') {
+          quoteId = quotesStorage.thirdParty
+        }
+      }
+    } catch (e) {
+      console.error('Failed to get IDs:', e)
+    }
+
+    if (!clientLeadId || !quoteId) {
+      throw new Error('Missing lead or quote information')
+    }
+
+    // Get vehicle data for previous policy details
+    let vehicleData: any = null
+    let ncbPercentage = "0"
+    try {
+      const vehicleRaw = localStorage.getItem('vehicle.selected')
+      if (vehicleRaw) {
+        vehicleData = JSON.parse(vehicleRaw)
+      }
+      
+      // Get NCB from localStorage (user selected on vehicle page)
+      const ncbStr = localStorage.getItem('ncb.percentage')
+      if (ncbStr) {
+        ncbPercentage = ncbStr
+      }
+    } catch (e) {
+      console.error('Failed to get vehicle data:', e)
+    }
+
+    // Format dates
+    const dobFormatted = customer.dateOfBirth ? format(new Date(customer.dateOfBirth), "dd/MM/yyyy") : ""
+    const regDateFormatted = vehicle.year ? `01/01/${vehicle.year}` : ""
+    
+    // Get selected coverages from plan
+    const selectedCoverages: Array<{coverageCode: string, coverageValue: string}> = []
+    
+    // Get coverages from plan's premiumBreakup or applicableCoverages
+    if (planData.applicableCoverages && Array.isArray(planData.applicableCoverages)) {
+      planData.applicableCoverages.forEach((code: string) => {
+        selectedCoverages.push({
+          coverageCode: code,
+          coverageValue: "true"
+        })
+      })
+    }
+    
+    // Also check if plan has selectedCoverages
+    if (planData.selectedCoverages && Array.isArray(planData.selectedCoverages)) {
+      planData.selectedCoverages.forEach((code: string) => {
+        // Avoid duplicates
+        if (!selectedCoverages.find(c => c.coverageCode === code)) {
+          selectedCoverages.push({
+            coverageCode: code,
+            coverageValue: "true"
+          })
+        }
+      })
+    }
+    
+    // Get coverages from premiumBreakup if available
+    if (planData.premiumBreakup?.coverages && Array.isArray(planData.premiumBreakup.coverages)) {
+      planData.premiumBreakup.coverages.forEach((coverage: any) => {
+        if (coverage.coverageCode && !selectedCoverages.find(c => c.coverageCode === coverage.coverageCode)) {
+          selectedCoverages.push({
+            coverageCode: coverage.coverageCode,
+            coverageValue: coverage.coverageValue || "true"
+          })
+        }
+      })
+    }
+    
+    console.log('📋 Selected Coverages:', selectedCoverages)
+    
+    // Map plan type
+    const planTypeMap: Record<string, string> = {
+      "comprehensive": "1OD+1TP",
+      "own-damage": "1OD",
+      "third-party": "1TP",
+    }
+    const mappedPlanType = planTypeMap[planData.planType] || "1OD+1TP"
+    
+    // Prepare proposal payload
+    const proposalPayload: any = {
+      insurerCode,
+      clientLeadId,
+      quoteId,
+      quotePlanId: planData.quotePlanId,
+      isDraft: false,
+      vehicleDetails: {
+        make: vehicle.make,
+        model: vehicle.model,
+        variant: vehicle.variant || "",
+        rtoCode: vehicle.regNumber?.substring(0, 4) || "",
+        registrationNo: vehicle.regNumber,
+        engineNo: vehicle.engineNumber,
+        chassisNo: vehicle.chassisNumber,
+        vehicleType: "2W", // Can be made dynamic
+        dateOfRegistration: regDateFormatted,
+        manufactureDate: regDateFormatted,
+      },
+      customerDetails: {
+        fullName: customer.fullName,
+        gender: customer.gender,
+        emailId: customer.email,
+        mobileNumber: customer.phone,
+        pincode: customer.zip,
+        address1: customer.address1,
+        address2: customer.address2 || customer.address1,
+        dobOrDoi: dobFormatted,
+        customerType: "INDIVIDUAL",
+      },
+      newInsuranceDetails: {
+        idv: "minimumIdv",
+        planType: mappedPlanType,
+        coverages: selectedCoverages,
+      },
+      paymentDetails: {
+        amountCollected: price.total,
+      },
+    }
+    
+    // Add previous policy details from vehicle API response
+    if (vehicleData?._rawData?.previousPolicyDetails) {
+      const prevPolicy = vehicleData._rawData.previousPolicyDetails
+      
+      // Format dates to DD/MM/YYYY
+      const formatDateForAPI = (dateStr: string) => {
+        if (!dateStr) return ""
+        try {
+          // Try to parse various formats
+          const parts = dateStr.split(/[-\/]/)
+          if (parts.length === 3) {
+            // Check if it's already DD/MM/YYYY or DD-MM-YYYY
+            if (parts[0].length <= 2) {
+              return `${parts[0].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[2]}`
+            }
+            // If it's YYYY-MM-DD
+            return `${parts[2].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[0]}`
+          }
+          return dateStr
+        } catch {
+          return dateStr
+        }
+      }
+      
+      proposalPayload.previousPolicyDetails = {
+        planType: prevPolicy.planType || mappedPlanType,
+        validTill: formatDateForAPI(prevPolicy.validTill || prevPolicy.odExpiryDate || ""),
+        policyNumber: prevPolicy.policyNumber || "",
+        insurerCode: prevPolicy.insurerCode || prevPolicy.prevInsurerCode || "BAJAJ_ALLIANZ",
+        noClaimBonus: ncbPercentage,
+        odExpiryDate: formatDateForAPI(prevPolicy.odExpiryDate || prevPolicy.validTill || ""),
+        tpExpiryDate: formatDateForAPI(prevPolicy.tpExpiryDate || prevPolicy.validTill || ""),
+        hasFiledClaim: prevPolicy.hasFiledClaim || "false",
+        prevInsurerCode: prevPolicy.prevInsurerCode || prevPolicy.insurerCode || "BAJAJ_ALLIANZ",
+        coverages: prevPolicy.coverages || [],
+      }
+      
+      console.log('📋 Previous Policy Details:', proposalPayload.previousPolicyDetails)
+    }
+
+    // Add transaction ID for ICICI (payment before proposal)
+    if (transactionId) {
+      proposalPayload.additionalData = {
+        paymentTransactionId: transactionId,
+      }
+    }
+
+    // Add nominee if applicable
+    if (hasPersonalAccident && nominee.fullName) {
+      const nomineeDobFormatted = nominee.dateOfBirth ? format(new Date(nominee.dateOfBirth), "dd/MM/yyyy") : ""
+      proposalPayload.nomineeDetails = {
+        nomineeFields: {
+          nomineeName: nominee.fullName,
+          nomineeDOB: nomineeDobFormatted,
+          relationshipWithNominee: nominee.relationship,
+        },
+      }
+    }
+
+    console.log('📋 Submitting proposal...', proposalPayload)
+
+    const response = await fetch('/api/motor/proposal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(proposalPayload),
+    })
+
+    const result = await response.json()
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || 'Failed to submit proposal')
+    }
+
+    console.log('✅ Proposal submitted successfully')
+
+    // Store policy details for download
+    try {
+      localStorage.setItem('policy.download', JSON.stringify({
+        clientLeadId,
+        quoteId,
+        quotePlanId: planData.quotePlanId,
+        insurerCode,
+        timestamp: new Date().toISOString(),
+      }))
+    } catch (e) {
+      console.error('Failed to store policy download details:', e)
+    }
+
+    // For ICICI, navigate to checkout after proposal submission
+    // if (insurerCode === 'ICICI_DIGITAL') {
+      router.push('/policy')
+    // }
+  }
+
+  // Map Transaction to Policy (Digit only)
+  async function mapTransactionToPolicy(transactionId: string) {
+    if (!data?.plan) return
+
+    const planData = data.plan
+    
+    // Get IDs
+    let clientLeadId, quoteId
+    try {
+      const leadDataStr = localStorage.getItem('lead.data')
+      if (leadDataStr) {
+        const leadData = JSON.parse(leadDataStr)
+        clientLeadId = leadData.clientLeadId
+      }
+      
+      const quotesStorageStr = localStorage.getItem('quotes.ids')
+      if (quotesStorageStr) {
+        const quotesStorage = JSON.parse(quotesStorageStr)
+        const planType = planData.planType
+        if (planType === 'comprehensive') {
+          quoteId = quotesStorage.comprehensive
+        } else if (planType === 'own-damage') {
+          quoteId = quotesStorage.ownDamage
+        } else if (planType === 'third-party') {
+          quoteId = quotesStorage.thirdParty
+        }
+      }
+    } catch (e) {
+      console.error('Failed to get IDs:', e)
+    }
+
+    if (!clientLeadId || !quoteId) {
+      alert('Missing lead or quote information')
+      return
+    }
+
+    try {
+      const paymentDate = format(new Date(), "dd/MM/yyyy")
+      
+      const mapPayload = {
+        insurerCode,
+        clientLeadId,
+        quoteId,
+        quotePlanId: planData.quotePlanId,
+        paymentDetails: {
+          amountCollected: price.total,
+        },
+        additionalData: {
+          paymentDate,
+          instrumentNumber: transactionId,
+          paymentTransactionId: transactionId,
+        },
+      }
+
+      console.log('💳 Mapping transaction to policy...')
+
+      const response = await fetch('/api/motor/mapTransaction', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(mapPayload),
+      })
+
+      const result = await response.json()
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Failed to map transaction')
+      }
+
+      console.log('✅ Transaction mapped successfully')
+
+      // Navigate to checkout
+      router.push('/checkout')
+    } catch (error: any) {
+      console.error('❌ Map transaction error:', error)
+      alert(error.message || 'Failed to complete payment mapping. Please contact support.')
+    }
+  }
+
+  // Unified payment success handler
+  function handlePaymentSuccess(paymentData: {
+    razorpay_payment_id: string
+    razorpay_order_id: string
+    razorpay_signature: string
+  }) {
+    const insurerFlow = getInsurerFlow(insurerCode)
+    
+    if (insurerFlow?.flowType === 'ICICI_FLOW') {
+      handleICICIPaymentSuccess(paymentData)
+    } else if (insurerFlow?.flowType === 'DIGIT_FLOW') {
+      handleDigitPaymentSuccess(paymentData)
     }
   }
 
@@ -518,28 +1215,11 @@ export default function ProposalPage() {
               </Field>
               
               <Field label="Date of Birth" required>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className={`w-full justify-start text-left font-normal ${!customer.dateOfBirth && "text-muted-foreground"}`}
-                    >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {customer.dateOfBirth ? format(new Date(customer.dateOfBirth), "PPP") : "Pick a date"}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={customer.dateOfBirth ? new Date(customer.dateOfBirth) : undefined}
-                      onSelect={(date) => setCustomer({ ...customer, dateOfBirth: date ? format(date, "yyyy-MM-dd") : "" })}
-                      initialFocus
-                      captionLayout="dropdown-months"
-                      fromYear={1950}
-                      toYear={new Date().getFullYear()}
-                    />
-                  </PopoverContent>
-                </Popover>
+                <DateOfBirthPicker
+                  value={customer.dateOfBirth}
+                  onChange={(date) => setCustomer({ ...customer, dateOfBirth: date })}
+                  placeholder="DD/MM/YYYY"
+                />
               </Field>
               
               <Field label="Gender" required>
@@ -954,10 +1634,10 @@ export default function ProposalPage() {
                     </select>
                   </Field>
                   <Field label="Date of Birth" required>
-                    <Input
-                      type="date"
-                      value={nominee.dateOfBirth || ""}
-                      onChange={(e) => setNominee({ ...nominee, dateOfBirth: e.target.value })}
+                    <DateOfBirthPicker
+                      value={nominee.dateOfBirth}
+                      onChange={(date) => setNominee({ ...nominee, dateOfBirth: date })}
+                      placeholder="DD/MM/YYYY"
                     />
                   </Field>
                   <Field label="Phone Number">
@@ -991,43 +1671,71 @@ export default function ProposalPage() {
                 {/* Insurer Card */}
                 <div className="mb-5 p-4 rounded-xl bg-card border border-border/50 shadow-sm">
                   <div className="flex items-center gap-3 mb-3">
-                    <div className="relative">
-                      <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-accent/20 rounded-lg blur-sm" />
+                    <div className="relative flex items-center justify-center size-16 rounded-lg bg-white border border-border/50 p-2 shadow-sm">
                       <img
-                        src="/insurer-logo.jpg"
+                        src={INSURER_LOGOS[(data as any).plan?.insurer] || "/insurer-logo.jpg"}
                         alt={`${(data as any).plan?.insurer || "Insurer"} logo`}
-                        className="relative size-12 rounded-lg border-2 border-border/50"
+                        className="w-full h-full object-contain"
+                        onError={(e) => {
+                          e.currentTarget.src = "/insurer-logo.jpg"
+                        }}
                       />
                     </div>
                     <div className="flex-1">
                       <div className="font-bold text-base">{(data as any).plan?.insurer || "ICICI Lombard"}</div>
-                      <div className="text-xs text-muted-foreground">{(data as any).plan?.planType || "Comprehensive"}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {(data as any).plan?.settlementRatio || 95}% Claim Settlement • {Number((data as any).plan?.garages || 0).toLocaleString()} Garages
+                      </div>
                     </div>
                   </div>
                   
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div className="p-2 rounded-lg bg-muted/50">
+                      <div className="text-muted-foreground mb-0.5">Premium</div>
+                      <div className="font-bold text-primary">₹{Number((data as any).plan?.price || 0).toLocaleString()}</div>
+                    </div>
+                    <div className="p-2 rounded-lg bg-muted/50">
                       <div className="text-muted-foreground mb-0.5">IDV</div>
                       <div className="font-semibold">₹{Number((data as any).plan?.idv || 0).toLocaleString()}</div>
                     </div>
-                    <div className="p-2 rounded-lg bg-muted/50">
-                      <div className="text-muted-foreground mb-0.5">Garages</div>
-                      <div className="font-semibold">{Number((data as any).plan?.garages || 0).toLocaleString()}</div>
-                    </div>
                   </div>
                   
-                  <div className="mt-2 flex items-center gap-2 text-xs">
-                    <CheckCircle2 className="size-3.5 text-green-600" />
-                    <span className="text-green-600 font-semibold">{Number((data as any).plan?.settlementRatio || 95)}% Claim Settlement</span>
+                  {/* Plan Type Badge */}
+                  <div className="mt-2 flex items-center justify-between text-xs">
+                    <span className="px-2 py-1 rounded-md bg-primary/10 text-primary font-medium capitalize">
+                      {(data as any).plan?.planType || "Comprehensive"} Plan
+                    </span>
+                    <div className="flex items-center gap-1 text-green-600">
+                      <CheckCircle2 className="size-3.5" />
+                      <span className="font-semibold">{Number((data as any).plan?.settlementRatio || 95)}%</span>
+                    </div>
                   </div>
                 </div>
 
                 {/* Price Breakdown */}
                 <div className="space-y-2.5 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Base Premium</span>
-                    <span className="font-medium">₹{price.base.toLocaleString()}</span>
-                  </div>
+                  {/* Show OD and TP breakdown if available */}
+                  {(price.baseOD > 0 || price.baseTP > 0) ? (
+                    <>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Own Damage (OD)</span>
+                        <span className="font-medium">₹{price.baseOD.toLocaleString()}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Third Party (TP)</span>
+                        <span className="font-medium">₹{price.baseTP.toLocaleString()}</span>
+                      </div>
+                      <div className="flex items-center justify-between pt-1 border-t border-border/30">
+                        <span className="text-muted-foreground font-medium">Base Premium</span>
+                        <span className="font-semibold">₹{price.base.toLocaleString()}</span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Base Premium</span>
+                      <span className="font-medium">₹{price.base.toLocaleString()}</span>
+                    </div>
+                  )}
                   {price.addons > 0 && (
                     <div className="flex items-center justify-between">
                       <span className="text-muted-foreground">Add-ons</span>
@@ -1036,7 +1744,12 @@ export default function ProposalPage() {
                   )}
                   {price.ncb > 0 && (
                     <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">NCB Discount</span>
+                      <span className="text-muted-foreground flex items-center gap-1">
+                        NCB Discount
+                        {price.ncbPct > 0 && (
+                          <span className="text-xs">({price.ncbPct}%)</span>
+                        )}
+                      </span>
                       <span className="font-medium text-green-600">− ₹{price.ncb.toLocaleString()}</span>
                     </div>
                   )}
@@ -1051,7 +1764,7 @@ export default function ProposalPage() {
                     <span className="font-medium">₹{price.subtotal.toLocaleString()}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">GST (18%)</span>
+                    <span className="text-muted-foreground">GST ({price.gstPct || 18}%)</span>
                     <span className="font-medium">+ ₹{price.gst.toLocaleString()}</span>
                   </div>
                   <div className="border-t-2 border-primary/20 pt-3 flex items-center justify-between">
@@ -1097,6 +1810,47 @@ export default function ProposalPage() {
                             </div>
                           )
                         })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Inclusions & Exclusions */}
+                {((data as any).plan?.inclusions || (data as any).plan?.exclusions) && (
+                  <div className="mt-5 space-y-3">
+                    {/* Inclusions */}
+                    {(data as any).plan?.inclusions && (data as any).plan.inclusions.length > 0 && (
+                      <div className="rounded-lg border border-green-500/20 bg-green-500/5 p-3">
+                        <div className="flex items-center gap-2 mb-2">
+                          <CheckCircle2 className="size-4 text-green-600" />
+                          <span className="text-sm font-semibold text-green-700">What's Covered</span>
+                        </div>
+                        <ul className="space-y-1.5">
+                          {(data as any).plan.inclusions.slice(0, 5).map((item: string, idx: number) => (
+                            <li key={idx} className="flex items-start gap-2 text-xs text-green-700/90">
+                              <CheckCircle2 className="size-3 mt-0.5 flex-shrink-0" />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* Exclusions */}
+                    {(data as any).plan?.exclusions && (data as any).plan.exclusions.length > 0 && (
+                      <div className="rounded-lg border border-red-500/20 bg-red-500/5 p-3">
+                        <div className="flex items-center gap-2 mb-2">
+                          <AlertCircle className="size-4 text-red-600" />
+                          <span className="text-sm font-semibold text-red-700">Exclusions</span>
+                        </div>
+                        <ul className="space-y-1.5">
+                          {(data as any).plan.exclusions.slice(0, 4).map((item: string, idx: number) => (
+                            <li key={idx} className="flex items-start gap-2 text-xs text-red-700/90">
+                              <X className="size-3 mt-0.5 flex-shrink-0" />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
                     )}
                   </div>
@@ -1153,7 +1907,52 @@ export default function ProposalPage() {
         onOpenChange={setShowRazorpay}
         amount={price.total}
         planName={(data as any)?.plan?.insurer || "Insurance Plan"}
+        customerName={customer.fullName}
+        customerEmail={customer.email}
+        customerPhone={customer.phone}
+        onSuccess={handlePaymentSuccess}
+        onFailure={(error) => {
+          console.error('Payment failed:', error)
+          alert('Payment failed. Please try again.')
+        }}
       />
+
+      {/* Document Upload Dialog (for Digit NSTP) */}
+      <DocumentUploadDialog
+        open={showDocumentUpload}
+        onOpenChange={setShowDocumentUpload}
+        onUploadComplete={handleDocumentUpload}
+        customerDetails={{
+          fullName: customer.fullName || "",
+          mobileNumber: customer.phone || "",
+          dateOfBirth: customer.dateOfBirth || "",
+          gender: customer.gender || "MALE",
+        }}
+      />
+
+      {/* Loading Overlay for Proposal Submission */}
+      {isSubmittingProposal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-card rounded-2xl p-8 shadow-2xl max-w-md w-full mx-4">
+            <div className="flex flex-col items-center text-center">
+              <div className="mb-4 p-4 rounded-full bg-primary/10 animate-pulse">
+                <Shield className="size-12 text-primary" />
+              </div>
+              <h3 className="text-xl font-bold mb-2">Processing Your Proposal</h3>
+              <p className="text-sm text-muted-foreground mb-4">
+                Please wait while we submit your insurance proposal...
+              </p>
+              <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
+                <div className="h-full bg-primary animate-[progress_2s_ease-in-out_infinite]" 
+                     style={{
+                       animation: 'progress 2s ease-in-out infinite',
+                     }} 
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   )
 }

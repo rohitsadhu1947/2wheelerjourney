@@ -80,7 +80,7 @@ export function ThemeCustomizer() {
           <span className="sr-only">Customize Theme</span>
         </Button>
       </SheetTrigger>
-      <SheetContent className="w-full sm:max-w-md overflow-y-auto p-6">
+      <SheetContent className="!w-full sm:!max-w-md !max-w-md overflow-y-auto p-6">
         <SheetHeader className="space-y-3">
           <SheetTitle className="text-2xl font-bold flex items-center gap-2">
             <Palette className="size-6 text-primary" />

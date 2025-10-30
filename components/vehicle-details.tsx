@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Pencil, Save, XCircle, AlertTriangle, Shield, CheckCircle2, Percent, Award, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { formatDateDisplay, isoToDisplayDash, formatDateSlash } from "@/lib/utils/date"
-import { DatePicker } from "@/components/ui/date-picker"
+import { RegistrationDatePicker, PolicyExpiryDatePicker } from "@/components/ui/specialized-date-pickers"
 import { useAppDispatch, useAppSelector } from "@/lib/store"
 import { fetchAllQuotes, setNCBPercentage } from "@/lib/store/slices/vehicleSlice"
 import { toast } from "sonner"
@@ -424,10 +424,9 @@ export function VehicleDetails({ vehicle: initial }: { vehicle: Vehicle }) {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
                 <div className="text-sm text-muted-foreground">Registration Date</div>
                 <div className="sm:col-span-2">
-                  <DatePicker 
+                  <RegistrationDatePicker 
                     value={vehicle.regDate} 
                     onChange={(date) => setVehicle((s) => ({ ...s, regDate: date || "" }))}
-                    placeholder="Select registration date"
                   />
                 </div>
               </div>
@@ -576,10 +575,10 @@ export function VehicleDetails({ vehicle: initial }: { vehicle: Vehicle }) {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
                   <div className="text-sm text-muted-foreground">Expiry Date</div>
                   <div className="sm:col-span-2">
-                    <DatePicker 
+                    <PolicyExpiryDatePicker 
                       value={vehicle.expiry} 
                       onChange={(date) => setVehicle((s) => ({ ...s, expiry: date }))}
-                      placeholder="Select expiry date"
+                      registrationDate={vehicle.regDate}
                     />
                   </div>
                 </div>

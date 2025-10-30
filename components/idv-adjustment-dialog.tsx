@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Label } from "@/components/ui/label"
+import { Input } from "@/components/ui/input"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Calculator, Info, Percent } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -29,6 +30,9 @@ const IDV_PRESETS = [
   { value: "max", label: "Maximum", percentage: "105%", description: "Best protection" },
 ] as const
 
+const MIN_IDV = 95
+const MAX_IDV = 105
+
 export function IDVAdjustmentDialog({ 
   currentIDV, 
   idvChoice, 
@@ -38,33 +42,100 @@ export function IDVAdjustmentDialog({
   const [open, setOpen] = useState(false)
   const [tempChoice, setTempChoice] = useState(idvChoice)
   const [tempSlider, setTempSlider] = useState(idvSlider)
+  const [inputValue, setInputValue] = useState(idvSlider.toString())
 
   const handlePresetChange = (value: string) => {
     const choice = value as "min" | "default" | "max"
     setTempChoice(choice)
-    if (value === "min") setTempSlider(95)
-    else if (value === "max") setTempSlider(105)
-    else setTempSlider(100)
+    let newValue = 100
+    if (value === "min") newValue = 95
+    else if (value === "max") newValue = 105
+    else newValue = 100
+    
+    setTempSlider(newValue)
+    setInputValue(newValue.toString())
+  }
+
+  const handleSliderChange = (value: number[]) => {
+    const newValue = value[0]
+    setTempSlider(newValue)
+    setInputValue(newValue.toString())
+    
+    // Update choice based on value
+    if (newValue === 95) setTempChoice("min")
+    else if (newValue === 105) setTempChoice("max")
+    else if (newValue === 100) setTempChoice("default")
+    else setTempChoice("custom" as any)
+  }
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value
+    setInputValue(value)
+    
+    // Parse and validate
+    const numValue = parseFloat(value)
+    if (!isNaN(numValue)) {
+      // Clamp between min and max
+      const clampedValue = Math.max(MIN_IDV, Math.min(MAX_IDV, numValue))
+      setTempSlider(clampedValue)
+      
+      // Update choice
+      if (clampedValue === 95) setTempChoice("min")
+      else if (clampedValue === 105) setTempChoice("max")
+      else if (clampedValue === 100) setTempChoice("default")
+      else setTempChoice("custom" as any)
+    }
+  }
+
+  const handleInputBlur = () => {
+    const numValue = parseFloat(inputValue)
+    if (isNaN(numValue)) {
+      // Reset to current slider value if invalid
+      setInputValue(tempSlider.toString())
+    } else {
+      // Clamp and format
+      const clampedValue = Math.max(MIN_IDV, Math.min(MAX_IDV, numValue))
+      setTempSlider(clampedValue)
+      setInputValue(clampedValue.toFixed(2))
+    }
+  }
+
+  const isValidValue = () => {
+    const numValue = parseFloat(inputValue)
+    return !isNaN(numValue) && numValue >= MIN_IDV && numValue <= MAX_IDV
   }
 
   const handleApply = () => {
-    onIDVChange(tempChoice, tempSlider)
-    setOpen(false)
+    if (isValidValue()) {
+      onIDVChange(tempChoice, tempSlider)
+      setOpen(false)
+    }
   }
 
   const handleCancel = () => {
     setTempChoice(idvChoice)
     setTempSlider(idvSlider)
+    setInputValue(idvSlider.toString())
     setOpen(false)
   }
 
+  const handleOpenChange = (isOpen: boolean) => {
+    setOpen(isOpen)
+    if (isOpen) {
+      // Reset to current values when opening
+      setTempChoice(idvChoice)
+      setTempSlider(idvSlider)
+      setInputValue(idvSlider.toString())
+    }
+  }
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="w-full justify-between group hover:border-primary/50 transition-all h-9">
           <div className="flex items-center gap-1.5">
-            <Calculator className="size-3.5 text-primary" />
             <span className="font-semibold text-xs">Adjust IDV</span>
+            <span className="text-[9px] text-muted-foreground">(Click to open)</span>
           </div>
           <span className="text-[10px] text-muted-foreground group-hover:text-primary transition-colors">
             {idvSlider}%
@@ -93,7 +164,7 @@ export function IDVAdjustmentDialog({
             <div className="text-xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
               ₹{Math.round(currentIDV * (tempSlider / 100)).toLocaleString()}
             </div>
-            <div className="text-[10px] text-muted-foreground">{tempSlider}% of base value</div>
+            <div className="text-[10px] text-muted-foreground">{tempSlider.toFixed(2)}% of base value</div>
           </div>
 
           {/* IDV Presets */}
@@ -125,26 +196,43 @@ export function IDVAdjustmentDialog({
           </RadioGroup>
 
           {/* Fine-tune Slider */}
-          <div className="space-y-2 p-2 rounded-lg bg-muted/30 border border-border">
-            <div className="flex items-center justify-between">
+          <div className="space-y-2 p-3 rounded-lg bg-muted/30 border border-border">
+            <div className="flex items-center justify-between mb-2">
               <Label className="text-xs font-semibold">Fine-tune</Label>
-              <span className="text-xs font-bold text-primary">{tempSlider}%</span>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  value={inputValue}
+                  onChange={handleInputChange}
+                  onBlur={handleInputBlur}
+                  min={MIN_IDV}
+                  max={MAX_IDV}
+                  step={0.01}
+                  className={cn(
+                    "w-20 h-7 text-xs text-right font-bold",
+                    !isValidValue() && "border-destructive"
+                  )}
+                />
+                <span className="text-xs font-bold text-primary">%</span>
+              </div>
             </div>
             <Slider
               value={[tempSlider]}
-              onValueChange={(v) => {
-                setTempSlider(v[0])
-                setTempChoice("custom" as any)
-              }}
-              min={95}
-              max={105}
-              step={1}
+              onValueChange={handleSliderChange}
+              min={MIN_IDV}
+              max={MAX_IDV}
+              step={0.01}
               className="flex-1"
             />
-            <div className="flex justify-between text-[9px] text-muted-foreground">
-              <span>Min</span>
-              <span>Max</span>
+            <div className="flex justify-between text-[9px] text-muted-foreground mt-1">
+              <span>Min (95%)</span>
+              <span>Max (105%)</span>
             </div>
+            {!isValidValue() && (
+              <p className="text-[10px] text-destructive">
+                Please enter a value between {MIN_IDV}% and {MAX_IDV}%
+              </p>
+            )}
           </div>
         </div>
 
@@ -159,7 +247,8 @@ export function IDVAdjustmentDialog({
           </Button>
           <Button
             onClick={handleApply}
-            className="flex-1 h-8 text-xs shadow-glow"
+            disabled={!isValidValue()}
+            className="flex-1 h-8 text-xs shadow-glow disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Apply
           </Button>

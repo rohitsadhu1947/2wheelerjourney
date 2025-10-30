@@ -82,6 +82,7 @@ export async function POST(request: NextRequest) {
       message,
       customerCKYCDetails: ckycDetails,
       _rawData: response.data,
+      _rawPayload: payload,
     })
 
   } catch (error: any) {

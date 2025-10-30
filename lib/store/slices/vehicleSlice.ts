@@ -39,6 +39,9 @@ export interface VehicleState {
     thirdParty: QuoteData | null
   }
   loading: boolean
+  vehicleSearchLoading: boolean // Separate loading state for vehicle search
+  leadCreationLoading: boolean // Separate loading state for lead creation
+  quotesLoading: boolean // Separate loading state for quotes
   error: string | null
   validationErrors: Record<string, string>
   ncbPercentage: number
@@ -56,6 +59,9 @@ const initialState: VehicleState = {
     thirdParty: null,
   },
   loading: false,
+  vehicleSearchLoading: false,
+  leadCreationLoading: false,
+  quotesLoading: false,
   error: null,
   validationErrors: {},
   ncbPercentage: 0,
@@ -290,10 +296,12 @@ const vehicleSlice = createSlice({
     // Search vehicle
     builder
       .addCase(searchVehicle.pending, (state) => {
+        state.vehicleSearchLoading = true
         state.loading = true
         state.error = null
       })
       .addCase(searchVehicle.fulfilled, (state, action) => {
+        state.vehicleSearchLoading = false
         state.loading = false
         state.searchResults = action.payload.results || []
         if (action.payload.results && action.payload.results.length > 0) {
@@ -301,6 +309,7 @@ const vehicleSlice = createSlice({
         }
       })
       .addCase(searchVehicle.rejected, (state, action) => {
+        state.vehicleSearchLoading = false
         state.loading = false
         state.error = action.payload as string
       })
@@ -347,11 +356,11 @@ const vehicleSlice = createSlice({
     // Create lead
     builder
       .addCase(createLead.pending, (state) => {
-        state.loading = true
+        state.leadCreationLoading = true
         state.error = null
       })
       .addCase(createLead.fulfilled, (state, action) => {
-        state.loading = false
+        state.leadCreationLoading = false
         state.leadData = {
           leadTransactionId: action.payload.leadTransactionId,
           salesLeadId: action.payload.salesLeadId,
@@ -373,17 +382,19 @@ const vehicleSlice = createSlice({
         }
       })
       .addCase(createLead.rejected, (state, action) => {
-        state.loading = false
+        state.leadCreationLoading = false
         state.error = action.payload as string
       })
 
     // Fetch quotes (single plan type)
     builder
       .addCase(fetchQuotes.pending, (state) => {
+        state.quotesLoading = true
         state.loading = true
         state.error = null
       })
       .addCase(fetchQuotes.fulfilled, (state, action) => {
+        state.quotesLoading = false
         state.loading = false
         const planType = action.payload.planType
         if (planType === '1OD+1TP') {
@@ -395,6 +406,7 @@ const vehicleSlice = createSlice({
         }
       })
       .addCase(fetchQuotes.rejected, (state, action) => {
+        state.quotesLoading = false
         state.loading = false
         state.error = action.payload as string
       })
@@ -402,10 +414,12 @@ const vehicleSlice = createSlice({
     // Fetch all quotes (parallel)
     builder
       .addCase(fetchAllQuotes.pending, (state) => {
+        state.quotesLoading = true
         state.loading = true
         state.error = null
       })
       .addCase(fetchAllQuotes.fulfilled, (state, action) => {
+        state.quotesLoading = false
         state.loading = false
         
         // Storage for quote IDs
@@ -444,6 +458,7 @@ const vehicleSlice = createSlice({
         }
       })
       .addCase(fetchAllQuotes.rejected, (state, action) => {
+        state.quotesLoading = false
         state.loading = false
         state.error = action.payload as string
       })
@@ -451,10 +466,12 @@ const vehicleSlice = createSlice({
         // Fetch stored quotes (from database)
         builder
           .addCase(fetchStoredQuotes.pending, (state) => {
+            state.quotesLoading = true
             state.loading = true
             state.error = null
           })
           .addCase(fetchStoredQuotes.fulfilled, (state, action) => {
+            state.quotesLoading = false
             state.loading = false
             // Process results from database - same format as fetchAllQuotes
             action.payload.forEach((result: any) => {
@@ -471,6 +488,7 @@ const vehicleSlice = createSlice({
             })
           })
           .addCase(fetchStoredQuotes.rejected, (state, action) => {
+            state.quotesLoading = false
             state.loading = false
             state.error = action.payload as string
           })

@@ -6,7 +6,8 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { BackgroundIllustration } from "@/components/background-illustration"
-import { Shield, Download, CheckCircle2, Home, FileText, Car, Calendar, CreditCard } from "lucide-react"
+import { Shield, Download, CheckCircle2, Home, FileText, Car, Calendar, CreditCard, Loader2, AlertCircle } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 
 type PolicyData = {
   orderId: string
@@ -17,12 +18,21 @@ type PolicyData = {
   status: string
 }
 
+type PolicyDownloadData = {
+  policyNo: string
+  policyBase64String: string
+}
+
 export default function PolicyPage() {
   const router = useRouter()
   const [paymentData, setPaymentData] = useState<PolicyData | null>(null)
   const [vehicleData, setVehicleData] = useState<any>(null)
   const [planData, setPlanData] = useState<any>(null)
   const [downloading, setDownloading] = useState(false)
+  const [loadingPolicy, setLoadingPolicy] = useState(true)
+  const [policyData, setPolicyData] = useState<PolicyDownloadData | null>(null)
+  const [policyError, setPolicyError] = useState<string>("")
+  const [pdfUrl, setPdfUrl] = useState<string>("")
 
   useEffect(() => {
     try {
@@ -42,24 +52,142 @@ export default function PolicyPage() {
       }
 
       // If no payment data, redirect to home
-      if (!payment) {
-        router.push("/")
-      }
+      // if (!payment) {
+      //   router.push("/")
+      //   return
+      // }
+
+      // Fetch policy document
+      fetchPolicyDocument()
     } catch (e) {
       console.error("Failed to load payment data", e)
       router.push("/")
     }
   }, [router])
 
-  const handleDownload = () => {
-    setDownloading(true)
-    setTimeout(() => {
-      // Simulate PDF download
-      const policyNumber = `POL${Date.now()}`
-      alert(`Policy downloaded!\nPolicy Number: ${policyNumber}\n\nYour policy document has been saved.`)
-      setDownloading(false)
-    }, 1500)
+  const fetchPolicyDocument = async () => {
+    try {
+      setLoadingPolicy(true)
+      setPolicyError("")
+
+      // Get policy download details from localStorage
+      const policyDownloadStr = localStorage.getItem('policy.download')
+      if (!policyDownloadStr) {
+        throw new Error('Policy download information not found')
+      }
+
+      const policyDownloadInfo = JSON.parse(policyDownloadStr)
+      const { clientLeadId, quoteId, quotePlanId, insurerCode } = policyDownloadInfo
+
+      console.log('📄 Fetching policy document...', {
+        clientLeadId,
+        quoteId,
+        quotePlanId,
+        insurerCode,
+      })
+
+      // Determine vehicle type (default to 2W)
+      const vehicleType = '2W' // Can be made dynamic
+
+      // Call policy download API
+      const response = await fetch(
+        `/api/motor/policy/download?clientLeadId=${clientLeadId}&quoteId=${quoteId}&quotePlanId=${quotePlanId}&insurerCode=${insurerCode}&vehicleType=${vehicleType}`,
+        {
+          method: 'GET',
+        }
+      )
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.message || 'Failed to fetch policy document')
+      }
+
+      const result = await response.json();
+      console.log('result ::::', result)
+
+      if (!result?.policyData) {
+        throw new Error( 'Policy data not available')
+      }
+
+      console.log('✅ Policy document fetched successfully')
+      console.log('Policy Number:', result?.policyData?.policyNo)
+      setPaymentData({
+        orderId: result?.policyData?.policyNo,
+        paymentId: result?.policyData?.policyNo,
+        amount: result?.policyData?.amount,
+        planName: result?.policyData?.planName,
+        timestamp: result?.policyData?.timestamp,
+        status: result?.policyData?.status,
+      })
+      setPolicyData(result?.policyData)
+
+      // Create blob URL for PDF preview
+      if (result?.policyData?.policyBase64String) {
+        const pdfBlob = base64ToBlob(result?.policyData?.policyBase64String, 'application/pdf')
+        const url = URL.createObjectURL(pdfBlob)
+        setPdfUrl(url)
+      }
+
+      setLoadingPolicy(false)
+    } catch (error: any) {
+      console.error('❌ Failed to fetch policy:', error)
+      setPolicyError(error.message || 'Failed to load policy document')
+      setLoadingPolicy(false)
+    }
   }
+
+  // Convert base64 to Blob
+  const base64ToBlob = (base64: string, mimeType: string): Blob => {
+    const byteCharacters = atob(base64)
+    const byteNumbers = new Array(byteCharacters.length)
+    for (let i = 0; i < byteCharacters.length; i++) {
+      byteNumbers[i] = byteCharacters.charCodeAt(i)
+    }
+    const byteArray = new Uint8Array(byteNumbers)
+    return new Blob([byteArray], { type: mimeType })
+  }
+
+  const handleDownload = () => {
+    if (!policyData || !policyData.policyBase64String) {
+      alert('Policy document not available')
+      return
+    }
+
+    setDownloading(true)
+
+    try {
+      // Convert base64 to blob
+      const pdfBlob = base64ToBlob(policyData.policyBase64String, 'application/pdf')
+
+      // Create download link
+      const url = URL.createObjectURL(pdfBlob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `Policy_${policyData.policyNo || 'Document'}.pdf`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+
+      // Clean up
+      setTimeout(() => {
+        URL.revokeObjectURL(url)
+        setDownloading(false)
+      }, 100)
+    } catch (error) {
+      console.error('Download error:', error)
+      alert('Failed to download policy document')
+      setDownloading(false)
+    }
+  }
+
+  // Clean up blob URL on unmount
+  useEffect(() => {
+    return () => {
+      if (pdfUrl) {
+        URL.revokeObjectURL(pdfUrl)
+      }
+    }
+  }, [pdfUrl])
 
   if (!paymentData) {
     return (
@@ -72,8 +200,8 @@ export default function PolicyPage() {
     )
   }
 
-  const policyNumber = `POL${paymentData.orderId.slice(-8)}`
-  const policyDate = new Date(paymentData.timestamp).toLocaleDateString("en-IN", {
+  const policyNumber = policyData?.policyNo || `POL${paymentData?.orderId?.slice(-8)}`
+  const policyDate = new Date(paymentData?.timestamp)?.toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -127,32 +255,51 @@ export default function PolicyPage() {
               </CardHeader>
               <CardContent className="space-y-6">
                 {/* Policy Preview */}
-                <div className="aspect-[8.5/11] rounded-xl border-2 border-border bg-white dark:bg-muted/20 p-8 shadow-inner">
-                  <div className="h-full flex flex-col">
-                    {/* Header */}
-                    <div className="text-center border-b-2 pb-4 mb-6">
-                      <div className="flex items-center justify-center gap-2 mb-2">
-                        <Shield className="size-8 text-primary" />
-                        <h2 className="text-2xl font-bold">SureDrive Insurance</h2>
-                      </div>
-                      <p className="text-sm text-muted-foreground">Motor Insurance Policy Certificate</p>
+                {loadingPolicy ? (
+                  <div className="aspect-[8.5/11] rounded-xl border-2 border-border bg-white dark:bg-muted/20 flex items-center justify-center">
+                    <div className="text-center">
+                      <Loader2 className="size-12 animate-spin text-primary mx-auto mb-4" />
+                      <p className="text-sm text-muted-foreground">Loading policy document...</p>
                     </div>
-
-                    {/* Policy Details */}
-                    <div className="flex-1 space-y-4 text-sm">
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <p className="text-xs text-muted-foreground">Policy Number</p>
-                          <p className="font-semibold">{policyNumber}</p>
+                  </div>
+                ) : policyError ? (
+                  <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription>{policyError}</AlertDescription>
+                  </Alert>
+                ) : pdfUrl ? (
+                  <div className="aspect-[8.5/11] rounded-xl border-2 border-border bg-white dark:bg-muted/20 overflow-hidden">
+                    <iframe
+                      src={pdfUrl}
+                      className="w-full h-full"
+                      title="Policy Document Preview"
+                    />
+                  </div>
+                ) : (
+                  <div className="aspect-[8.5/11] rounded-xl border-2 border-border bg-white dark:bg-muted/20 p-8 shadow-inner">
+                    <div className="h-full flex flex-col">
+                      {/* Fallback Preview */}
+                      <div className="text-center border-b-2 pb-4 mb-6">
+                        <div className="flex items-center justify-center gap-2 mb-2">
+                          <Shield className="size-8 text-primary" />
+                          <h2 className="text-2xl font-bold">Insurance Policy</h2>
                         </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Issue Date</p>
-                          <p className="font-semibold">{policyDate}</p>
-                        </div>
+                        <p className="text-sm text-muted-foreground">Motor Insurance Policy Certificate</p>
                       </div>
 
-                      {vehicleData && (
-                        <>
+                      <div className="flex-1 space-y-4 text-sm">
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <p className="text-xs text-muted-foreground">Policy Number</p>
+                            <p className="font-semibold">{policyNumber}</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground">Issue Date</p>
+                            <p className="font-semibold">{policyDate}</p>
+                          </div>
+                        </div>
+
+                        {vehicleData && (
                           <div className="pt-2 border-t">
                             <p className="text-xs text-muted-foreground mb-2">Vehicle Details</p>
                             <div className="space-y-1">
@@ -166,49 +313,53 @@ export default function PolicyPage() {
                               </p>
                             </div>
                           </div>
-                        </>
-                      )}
+                        )}
 
-                      {planData && (
-                        <div className="pt-2 border-t">
-                          <p className="text-xs text-muted-foreground mb-2">Coverage Details</p>
-                          <div className="space-y-1">
-                            <p>
-                              <span className="text-muted-foreground">Plan:</span>{" "}
-                              <span className="font-semibold">{planData.insurer}</span>
-                            </p>
-                            <p>
-                              <span className="text-muted-foreground">IDV:</span> ₹
-                              {planData.idv?.toLocaleString()}
-                            </p>
-                            <p>
-                              <span className="text-muted-foreground">Premium:</span> ₹
-                              {paymentData.amount.toLocaleString()}
-                            </p>
+                        {planData && (
+                          <div className="pt-2 border-t">
+                            <p className="text-xs text-muted-foreground mb-2">Coverage Details</p>
+                            <div className="space-y-1">
+                              <p>
+                                <span className="text-muted-foreground">Plan:</span>{" "}
+                                <span className="font-semibold">{planData.insurer}</span>
+                              </p>
+                              <p>
+                                <span className="text-muted-foreground">IDV:</span> ₹
+                                {planData?.idv?.toLocaleString()}
+                              </p>
+                              <p>
+                                <span className="text-muted-foreground">Premium:</span> ₹
+                                {paymentData?.amount?.toLocaleString()}
+                              </p>
+                            </div>
                           </div>
-                        </div>
-                      )}
-                    </div>
+                        )}
+                      </div>
 
-                    {/* Footer */}
-                    <div className="text-center text-xs text-muted-foreground pt-4 border-t">
-                      <p>This is a computer-generated policy document</p>
-                      <p className="mt-1">Valid for claim purposes</p>
+                      <div className="text-center text-xs text-muted-foreground pt-4 border-t">
+                        <p>This is a computer-generated policy document</p>
+                        <p className="mt-1">Valid for claim purposes</p>
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
 
                 {/* Download Button */}
                 <Button
                   size="lg"
                   onClick={handleDownload}
-                  disabled={downloading}
+                  disabled={downloading || loadingPolicy || !policyData}
                   className="w-full shadow-glow text-base font-bold"
                 >
                   {downloading ? (
                     <>
-                      <span className="inline-block animate-spin mr-2">⏳</span>
-                      Generating PDF...
+                      <Loader2 className="size-5 mr-2 animate-spin" />
+                      Downloading...
+                    </>
+                  ) : loadingPolicy ? (
+                    <>
+                      <Loader2 className="size-5 mr-2 animate-spin" />
+                      Loading Policy...
                     </>
                   ) : (
                     <>
@@ -238,22 +389,22 @@ export default function PolicyPage() {
               <CardContent className="space-y-3 text-sm">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Order ID</span>
-                  <span className="font-mono font-medium">{paymentData.orderId}</span>
+                  <span className="font-mono font-medium">{paymentData?.orderId}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Payment ID</span>
-                  <span className="font-mono font-medium">{paymentData.paymentId}</span>
+                  <span className="font-mono font-medium">{paymentData?.paymentId}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Date & Time</span>
                   <span className="font-medium">
-                    {new Date(paymentData.timestamp).toLocaleString("en-IN")}
+                    {new Date(paymentData?.timestamp)?.toLocaleString("en-IN")}
                   </span>
                 </div>
                 <div className="flex justify-between items-center pt-2 border-t">
                   <span className="text-muted-foreground">Amount Paid</span>
                   <span className="text-xl font-bold text-green-600">
-                    ₹{paymentData.amount.toLocaleString()}
+                    ₹{paymentData?.amount?.toLocaleString()}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 p-2 rounded-lg bg-green-500/10 border border-green-500/20">

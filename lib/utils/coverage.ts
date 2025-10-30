@@ -149,11 +149,12 @@ export function calculateBasePremium(premiumBreakup: any): number {
   const basicTP = premiumBreakup?.basicTPPremium || 0
   const ncb = premiumBreakup?.noClaimBonus || 0
   const breakInLoading = premiumBreakup?.breakInLoading || 0
-  
+
   // Base = basicOD + basicTP + NCB + breakInLoading
   // Note: NCB is usually negative (discount), so adding it reduces the total
   return basicOD + basicTP + ncb + breakInLoading
 }
+
 
 /**
  * Calculate total for selected coverages
@@ -179,7 +180,8 @@ export function calculateGST(subtotal: number): number {
  */
 export function calculateFinalPremium(
   premiumBreakup: any,
-  selectedCoverageCodes: string[]
+  selectedCoverageCodes: string[],
+  premium?: number
 ): {
   basePremium: number
   coveragesTotal: number
@@ -195,14 +197,14 @@ export function calculateFinalPremium(
   
   const subtotal = basePremium + coveragesTotal
   const gst = calculateGST(subtotal)
-  const total = subtotal + gst
+  const calculatedTotal = subtotal + gst
 
   return {
     basePremium: Math.round(basePremium),
     coveragesTotal: Math.round(coveragesTotal),
     subtotal: Math.round(subtotal),
     gst,
-    total,
+    total: premium !== undefined ? premium : calculatedTotal,
   }
 }
 

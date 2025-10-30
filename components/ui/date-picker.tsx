@@ -5,6 +5,7 @@ import { CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
+import { Input } from '@/components/ui/input'
 import {
   Popover,
   PopoverContent,
@@ -30,12 +31,44 @@ export interface DatePickerProps {
   toDate?: Date
   fromYear?: number
   toYear?: number
+  allowManualInput?: boolean
+  error?: string
+}
+
+// Helper function to parse DD/MM/YYYY format
+function parseDDMMYYYY(dateStr: string): Date | null {
+  const parts = dateStr.split('/')
+  if (parts.length !== 3) return null
+  
+  const day = parseInt(parts[0], 10)
+  const month = parseInt(parts[1], 10)
+  const year = parseInt(parts[2], 10)
+  
+  if (isNaN(day) || isNaN(month) || isNaN(year)) return null
+  if (day < 1 || day > 31 || month < 1 || month > 12) return null
+  
+  const date = new Date(year, month - 1, day)
+  
+  // Verify the date is valid
+  if (date.getDate() !== day || date.getMonth() !== month - 1 || date.getFullYear() !== year) {
+    return null
+  }
+  
+  return date
+}
+
+// Helper function to format Date to DD/MM/YYYY
+function formatDDMMYYYY(date: Date): string {
+  const day = date.getDate().toString().padStart(2, '0')
+  const month = (date.getMonth() + 1).toString().padStart(2, '0')
+  const year = date.getFullYear()
+  return `${day}/${month}/${year}`
 }
 
 export function DatePicker({
   value,
   onChange,
-  placeholder = 'Pick a date',
+  placeholder = 'DD/MM/YYYY',
   disabled = false,
   className,
   disabledDays,
@@ -43,8 +76,12 @@ export function DatePicker({
   toDate,
   fromYear = 1900,
   toYear = 2100,
+  allowManualInput = true,
+  error,
 }: DatePickerProps) {
   const [open, setOpen] = React.useState(false)
+  const [inputValue, setInputValue] = React.useState('')
+  const [inputError, setInputError] = React.useState<string | undefined>(error)
   const [currentMonth, setCurrentMonth] = React.useState<Date>(() => {
     if (value) {
       const parsed = typeof value === 'string' ? parseDate(value) : value
@@ -60,11 +97,81 @@ export function DatePicker({
     return parsed || undefined
   }, [value])
 
+  // Update input value when selected date changes
+  React.useEffect(() => {
+    if (selectedDate) {
+      setInputValue(formatDDMMYYYY(selectedDate))
+      setInputError(undefined)
+    } else {
+      setInputValue('')
+    }
+  }, [selectedDate])
+
+  // Update error from props
+  React.useEffect(() => {
+    setInputError(error)
+  }, [error])
+
+  const validateAndSetDate = (dateStr: string) => {
+    if (!dateStr.trim()) {
+      onChange?.(undefined)
+      setInputError(undefined)
+      return
+    }
+
+    const parsedDate = parseDDMMYYYY(dateStr)
+    
+    if (!parsedDate) {
+      setInputError('Invalid date format. Use DD/MM/YYYY')
+      return
+    }
+
+    // Check if date is within allowed range
+    if (fromDate && parsedDate < fromDate) {
+      setInputError(`Date must be after ${formatDDMMYYYY(fromDate)}`)
+      return
+    }
+
+    if (toDate && parsedDate > toDate) {
+      setInputError(`Date must be before ${formatDDMMYYYY(toDate)}`)
+      return
+    }
+
+    // Check custom disabled days
+    if (disabledDays && disabledDays(parsedDate)) {
+      setInputError('This date is not available')
+      return
+    }
+
+    const isoDate = toISODate(parsedDate)
+    onChange?.(isoDate)
+    setInputError(undefined)
+  }
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value
+    setInputValue(value)
+
+    // Only validate when input has enough characters
+    if (value.length === 10) {
+      validateAndSetDate(value)
+    } else {
+      setInputError(undefined)
+    }
+  }
+
+  const handleInputBlur = () => {
+    if (inputValue) {
+      validateAndSetDate(inputValue)
+    }
+  }
+
   const handleSelect = (date: Date | undefined) => {
     if (date) {
       const isoDate = toISODate(date)
       onChange?.(isoDate)
       setOpen(false)
+      setInputError(undefined)
     } else {
       onChange?.(undefined)
     }
@@ -109,6 +216,115 @@ export function DatePicker({
     setCurrentMonth(newDate)
   }
 
+  if (allowManualInput) {
+    return (
+      <div className="space-y-1">
+        <div className="relative">
+          <Input
+            value={inputValue}
+            onChange={handleInputChange}
+            onBlur={handleInputBlur}
+            placeholder={placeholder}
+            disabled={disabled}
+            className={cn(
+              'pr-10',
+              inputError && 'border-destructive focus-visible:ring-destructive',
+              className
+            )}
+            maxLength={10}
+          />
+          <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="absolute right-0 top-0 h-full px-3 hover:bg-transparent"
+                disabled={disabled}
+              >
+                <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="end">
+              <div className="p-3 space-y-3">
+                {/* Month and Year Selectors */}
+                <div className="flex items-center justify-between gap-2">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-7 w-7"
+                    onClick={handlePreviousMonth}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  
+                  <div className="flex gap-2 flex-1">
+                    <Select
+                      value={currentMonth.getMonth().toString()}
+                      onValueChange={handleMonthChange}
+                    >
+                      <SelectTrigger className="h-8 flex-1">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {months.map((month, index) => (
+                          <SelectItem key={index} value={index.toString()}>
+                            {month}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+
+                    <Select
+                      value={currentMonth.getFullYear().toString()}
+                      onValueChange={handleYearChange}
+                    >
+                      <SelectTrigger className="h-8 w-24">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {years.map((year) => (
+                          <SelectItem key={year} value={year.toString()}>
+                            {year}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-7 w-7"
+                    onClick={handleNextMonth}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+
+                {/* Calendar */}
+                <Calendar
+                  mode="single"
+                  selected={selectedDate}
+                  onSelect={handleSelect}
+                  month={currentMonth}
+                  onMonthChange={setCurrentMonth}
+                  disabled={disabledDays}
+                  fromDate={fromDate}
+                  toDate={toDate}
+                  initialFocus
+                />
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
+        {inputError && (
+          <p className="text-xs text-destructive">{inputError}</p>
+        )}
+      </div>
+    )
+  }
+
+  // Calendar-only mode (legacy behavior)
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>

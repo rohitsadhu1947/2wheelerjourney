@@ -58,47 +58,47 @@
 }
 
 .dark {
-  /* Softer, eye-friendly dark mode with contemporary feel */
-  --background: oklch(0.18 0.01 240); /* Soft dark blue-gray */
-  --foreground: oklch(0.95 0.005 240); /* Soft white with slight warmth */
-  --card: oklch(0.20 0.01 240); /* Slightly lighter than background */
-  --card-foreground: oklch(0.95 0.005 240);
-  --popover: oklch(0.22 0.01 240);
-  --popover-foreground: oklch(0.95 0.005 240);
-  --primary: #0ea5e9; /* Sky 500 - keeps theme color */
+  /* Warmer, softer dark mode optimized for reduced eye strain */
+  --background: oklch(0.20 0.015 260); /* Warmer dark with slight purple tint */
+  --foreground: oklch(0.92 0.008 240); /* Softer white, less harsh */
+  --card: oklch(0.23 0.015 260); /* Slightly lighter than background */
+  --card-foreground: oklch(0.92 0.008 240);
+  --popover: oklch(0.25 0.015 260);
+  --popover-foreground: oklch(0.92 0.008 240);
+  --primary: #3b82f6; /* Softer blue 500 - less bright */
   --primary-foreground: oklch(0.98 0 0);
-  --secondary: oklch(0.28 0.01 240); /* Softer secondary */
-  --secondary-foreground: oklch(0.95 0.005 240);
-  --muted: oklch(0.26 0.01 240); /* Less harsh muted */
-  --muted-foreground: oklch(0.65 0.01 240); /* Softer muted text */
-  --accent: #06b6d4; /* Cyan 500 */
-  --accent-foreground: oklch(0.98 0 0);
-  --destructive: #f87171; /* Softer red */
+  --secondary: oklch(0.30 0.015 260); /* Warmer secondary */
+  --secondary-foreground: oklch(0.92 0.008 240);
+  --muted: oklch(0.28 0.015 260); /* Warmer muted background */
+  --muted-foreground: oklch(0.70 0.012 250); /* Higher contrast for readability */
+  --accent: #22d3ee; /* Softer cyan 400 instead of 500 */
+  --accent-foreground: oklch(0.15 0.015 260);
+  --destructive: #fb7185; /* Softer rose instead of harsh red */
   --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.30 0.01 240); /* Softer borders */
-  --input: oklch(0.25 0.01 240);
-  --ring: oklch(0.50 0.02 240);
-  --chart-1: oklch(0.55 0.20 264);
-  --chart-2: oklch(0.70 0.15 162);
-  --chart-3: oklch(0.75 0.16 70);
-  --chart-4: oklch(0.65 0.22 304);
-  --chart-5: oklch(0.68 0.20 16);
-  --sidebar: oklch(0.22 0.01 240);
-  --sidebar-foreground: oklch(0.95 0.005 240);
-  --sidebar-primary: oklch(0.55 0.20 264);
+  --border: oklch(0.32 0.015 260); /* Warmer, more visible borders */
+  --input: oklch(0.27 0.015 260);
+  --ring: oklch(0.55 0.03 250);
+  --chart-1: oklch(0.60 0.18 270);
+  --chart-2: oklch(0.72 0.14 160);
+  --chart-3: oklch(0.77 0.15 75);
+  --chart-4: oklch(0.68 0.20 310);
+  --chart-5: oklch(0.70 0.18 20);
+  --sidebar: oklch(0.24 0.015 260);
+  --sidebar-foreground: oklch(0.92 0.008 240);
+  --sidebar-primary: oklch(0.60 0.18 270);
   --sidebar-primary-foreground: oklch(0.98 0 0);
-  --sidebar-accent: oklch(0.28 0.01 240);
-  --sidebar-accent-foreground: oklch(0.95 0.005 240);
-  --sidebar-border: oklch(0.30 0.01 240);
-  --sidebar-ring: oklch(0.50 0.02 240);
+  --sidebar-accent: oklch(0.30 0.015 260);
+  --sidebar-accent-foreground: oklch(0.92 0.008 240);
+  --sidebar-border: oklch(0.32 0.015 260);
+  --sidebar-ring: oklch(0.55 0.03 250);
   
-  /* Dark mode gradients - softer */
-  --gradient-subtle: linear-gradient(180deg, oklch(0.18 0.01 240) 0%, oklch(0.20 0.01 240) 100%);
+  /* Dark mode gradients - warmer and softer */
+  --gradient-subtle: linear-gradient(180deg, oklch(0.20 0.015 260) 0%, oklch(0.23 0.015 260) 100%);
   
-  /* Static Background Colors for Depth - Dark Mode */
-  --bg-subtle: oklch(0.16 0.01 240); /* Darker than background */
-  --bg-elevated: oklch(0.22 0.01 240); /* Elevated elements */
-  --bg-section: oklch(0.19 0.01 240); /* Section backgrounds */
+  /* Static Background Colors for Depth - Warmer Dark Mode */
+  --bg-subtle: oklch(0.18 0.015 260); /* Darker than background */
+  --bg-elevated: oklch(0.25 0.015 260); /* Elevated elements - warmer */
+  --bg-section: oklch(0.22 0.015 260); /* Section backgrounds */
 }
 
 @theme inline {
@@ -156,6 +156,48 @@
   /* Smooth scroll behavior */
   html {
     scroll-behavior: smooth;
+  }
+  
+  /* Performance optimizations for smooth animations on all hardware */
+  * {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  
+  /* Enable hardware acceleration for elements with transitions */
+  [data-slot="sheet-content"],
+  [data-slot="sheet-overlay"] {
+    transform: translate3d(0, 0, 0);
+    -webkit-transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    perspective: 1000px;
+    -webkit-perspective: 1000px;
+  }
+  
+  /* Smooth scrolling for overflow containers */
+  [data-slot="sheet-content"] {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+  }
+  
+  /* Optimize card transitions for smoothness */
+  .group {
+    transform: translate3d(0, 0, 0);
+    will-change: transform;
+  }
+  
+  /* Reduce motion for users who prefer it */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
   
   /* Background color utilities for visual depth */
@@ -317,3 +359,107 @@
     transform: translateX(0);
   }
 }
+
+/* Print Styles - Optimized for A4 Paper */
+@media print {
+  @page {
+    size: A4;
+    margin: 0.5cm;
+  }
+  
+  /* Hide interactive elements */
+  button,
+  [role="button"] {
+    display: none !important;
+  }
+  
+  /* Reset colors for print */
+  * {
+    color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  
+  /* Ensure backgrounds print */
+  body {
+    background: white !important;
+  }
+  
+  /* Prevent page breaks inside elements */
+  table,
+  tr,
+  thead {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  
+  /* Remove shadows and unnecessary decorations */
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  
+  /* Optimize borders for print */
+  table,
+  td,
+  th {
+    border-color: #000 !important;
+  }
+  
+  /* Remove gradients and use solid colors */
+  .bg-gradient-to-r,
+  .bg-gradient-to-br,
+  .bg-gradient-to-l {
+    background-image: none !important;
+    background-color: transparent !important;
+  }
+  
+  /* Ensure text is black for readability */
+  .text-muted-foreground {
+    color: #666 !important;
+  }
+  
+  /* Ensure good contrast */
+  .bg-card,
+  .bg-background {
+    background-color: white !important;
+  }
+  
+  /* Optimize spacing for print */
+  .space-y-4 > * + * {
+    margin-top: 0.5rem !important;
+  }
+  
+  /* Make sure images print */
+  img {
+    max-width: 100% !important;
+    page-break-inside: avoid;
+  }
+  
+  /* Ensure table headers repeat on each page */
+  thead {
+    display: table-header-group;
+  }
+  
+  /* Optimize font sizes for print */
+  body {
+    font-size: 9pt;
+    line-height: 1.3;
+  }
+}
+
+/* Progress Indeterminate Animation */
+@keyframes progress-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+.animate-progress-indeterminate {
+  animation: progress-indeterminate 1.5s ease-in-out infinite;
+  width: 25%;
+}
+
