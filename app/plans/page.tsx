@@ -3,6 +3,7 @@
 import { useMemo, useState, useEffect } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import axios from "axios"
 import { type Plan, type PlanType, PlanCard } from "@/components/plan-card"
 import { HorizontalPlanCard } from "@/components/horizontal-plan-card"
 import { CompareBar } from "@/components/compare-bar"
@@ -14,9 +15,9 @@ import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Shield, Info, ShieldCheck, Users, Car, Sparkles, Loader2, Calculator } from "lucide-react"
 import { useAppDispatch, useAppSelector } from "@/lib/store"
-import { fetchAllQuotes, fetchStoredQuotes, setNCBPercentage, setLeadData } from "@/lib/store/slices/vehicleSlice"
+import { fetchAllQuotes, fetchStoredQuotes, setNCBPercentage, setLeadData, updateComprehensiveQuotes, updateOwnDamageQuotes, updateThirdPartyQuotes } from "@/lib/store/slices/vehicleSlice"
 import { toast } from "sonner"
-import { calculateBasePremium, calculateFinalPremium, extractUserSelectableCoverages } from "@/lib/utils/coverage"
+import { calculateBasePremium, calculateFinalPremium, extractUserSelectableCoverages, calculateDynamicPremium, getBasePremium } from "@/lib/utils/coverage"
 import { useThemeConfig } from "@/components/theme-config-provider"
 import { NoQuotesEmptyState } from "@/components/no-quotes-empty-state"
 
@@ -243,12 +244,18 @@ export default function PlansPage() {
   const dispatch = useAppDispatch()
   const { quotesData, loading, leadData, ncbPercentage } = useAppSelector(state => state.vehicle)
   const { theme } = useThemeConfig() // Get theme config
-  const [idvChoice, setIdvChoice] = useState<"min" | "default" | "max">("default")
-  const [idvSlider, setIdvSlider] = useState<number>(100) // 95 to 105
   const [selected, setSelected] = useState<string[]>([])
   const [planTypeFilter, setPlanTypeFilter] = useState<PlanType | "all">("all")
   const [apiPlans, setApiPlans] = useState<Plan[]>([])
   const [isRefetching, setIsRefetching] = useState(false)
+  
+  // IDV state - now using actual values instead of percentages
+  const [selectedIDV, setSelectedIDV] = useState<number | null>(null)
+  const [idvRanges, setIdvRanges] = useState<{
+    min: number
+    max: number
+    default: number
+  } | null>(null)
   
   // Global coverage selection - applies to ALL plans
   const [selectedCoverages, setSelectedCoverages] = useState<string[]>([])
@@ -409,6 +416,33 @@ export default function PlansPage() {
         applicablePlanTypes,
       })
 
+      // Initial coverages - all false, format: [{coverageCode, coverageValue}]
+      const allCoveragesList = [
+        'PACover',
+        'roadsideAssistance',
+        'consumable',
+        'engineProtection',
+        'ncbProtection',
+        'tyreProtection',
+        'electricalAccessories',
+        'nonElectricalAccessories',
+        'depreciation',
+        'zeroDep',
+        'keyAndLockReplacement',
+        'returnToInvoice',
+        'invoiceCover',
+        'lossOfPersonalBelongings',
+        'rimProtection',
+        'externalBiFuelKit',
+        'llPaidDriver',
+        'unnamedPaidDriver',
+      ]
+      
+      const initialCoverages = allCoveragesList.map(code => ({
+        coverageCode: code,
+        coverageValue: "false"
+      }))
+
       const result = await dispatch(fetchAllQuotes({
         clientLeadId,
         vehicleDetails,
@@ -416,6 +450,7 @@ export default function PlansPage() {
         previousPolicyDetails,
         ncbPercentage: ncb,
         idvPreference: 'minimumIdv',
+        coverages: initialCoverages,
         applicablePlanTypes,
       }))
 
@@ -594,6 +629,49 @@ export default function PlansPage() {
 
     console.log('✅ Transformed plans:', transformedPlans)
     setApiPlans(transformedPlans)
+    
+    // Calculate global IDV ranges from all plans (comprehensive and own-damage only)
+    const plansWithIDV = transformedPlans.filter(p => 
+      p.planType === 'comprehensive' || p.planType === 'own-damage'
+    )
+    
+    if (plansWithIDV.length > 0) {
+      // Find the minimum of all minimums and maximum of all maximums
+      const allMinimums = plansWithIDV
+        .filter(p => p.idvRange?.min)
+        .map(p => p.idvRange!.min)
+      const allMaximums = plansWithIDV
+        .filter(p => p.idvRange?.max)
+        .map(p => p.idvRange!.max)
+      const allDefaults = plansWithIDV
+        .filter(p => p.idvRange?.default)
+        .map(p => p.idvRange!.default)
+      
+      if (allMinimums.length > 0 && allMaximums.length > 0) {
+        const globalMin = Math.min(...allMinimums)
+        const globalMax = Math.max(...allMaximums)
+        const globalDefault = allDefaults.length > 0 
+          ? Math.round(allDefaults.reduce((a, b) => a + b, 0) / allDefaults.length)
+          : Math.round((globalMin + globalMax) / 2)
+        
+        setIdvRanges({
+          min: globalMin,
+          max: globalMax,
+          default: globalDefault
+        })
+        
+        // Set initial selected IDV if not already set
+        if (selectedIDV === null) {
+          setSelectedIDV(globalMin) // Start with minimum IDV
+        }
+        
+        console.log('✅ IDV Ranges calculated:', {
+          min: globalMin,
+          max: globalMax,
+          default: globalDefault
+        })
+      }
+    }
   }, [quotesData])
 
   const plans = useMemo(() => {
@@ -601,6 +679,7 @@ export default function PlansPage() {
     console.log('🔍 Plans calculation - API plans count:', apiPlans.length)
     console.log('🔍 apiPlans:', apiPlans)
     console.log('🔍 Using source:', apiPlans.length > 0 ? 'API DATA ✅' : 'MOCK DATA ⚠️')
+    console.log('🎨 Coverage mode:', theme.coverageMode)
     
     // FORCE API data if available - don't mix with mock
     const sourcePlans = apiPlans.length > 0 ? apiPlans : []
@@ -625,55 +704,60 @@ export default function PlansPage() {
           insurerCoverageCodes.includes(code)
         )
         
-        // Calculate premium with applicable coverages
-        const calculated = calculateFinalPremium(p.premiumBreakup, applicableCoverages, p.premium || p.price)
-        
-        console.log(`📋 Plan ${p.id} - Base: ₹${calculated.basePremium}, Coverages: ₹${calculated.coveragesTotal}, Total: ₹${calculated.total}`)
-        
-        return {
-          ...p,
-          // Use calculated price based on applicable coverages
-          price: calculated.total || p.price,
-          // Store calculation details for display
-          calculatedPremium: calculated,
-          // Store which coverages from global selection this insurer supports
-          applicableCoverages,
-          // Store selected coverages for comparison dialog
-          selectedCoverages: applicableCoverages,
+        // ✅ Calculate based on coverage mode
+        if (theme.coverageMode === 'dynamic-pricing') {
+          // 🎯 Dynamic mode: Client-side calculation
+          console.log(`🎯 Calculating dynamic premium for ${p.insurer} (${p.insurerCode}):`, {
+            planId: p.id,
+            hasPremiumBreakup: !!p.premiumBreakup,
+            basicODPremium: p.premiumBreakup?.basicODPremium,
+            basicTPPremium: p.premiumBreakup?.basicTPPremium,
+            coveragesInBreakup: p.premiumBreakup?.coverages?.length,
+            applicableCoverages
+          })
+          
+          const dynamicCalc = calculateDynamicPremium(p, applicableCoverages)
+          
+          console.log(`🎯 Plan ${p.id} (Dynamic) - Base: ₹${dynamicCalc.basePremium}, Add-ons: ₹${dynamicCalc.addonsTotal}, GST: ₹${dynamicCalc.gst}, Total: ₹${dynamicCalc.total}`)
+          
+          return {
+            ...p,
+            // Use dynamically calculated price
+            price: dynamicCalc.total,
+            // Store dynamic calculation details for display
+            dynamicPremium: dynamicCalc,
+            // Store which coverages from global selection this insurer supports
+            applicableCoverages,
+            // Store selected coverages for comparison dialog
+            selectedCoverages: applicableCoverages,
+          }
+        } else {
+          // 📡 Manual fetch mode: Use API response price
+          const calculated = calculateFinalPremium(p.premiumBreakup, applicableCoverages, p.premium || p.price)
+          
+          console.log(`📋 Plan ${p.id} (Manual) - Base: ₹${calculated.basePremium}, Coverages: ₹${calculated.coveragesTotal}, Total: ₹${calculated.total}`)
+          
+          return {
+            ...p,
+            // Use calculated price based on applicable coverages
+            price: calculated.total || p.price,
+            // Store calculation details for display
+            calculatedPremium: calculated,
+            // Store which coverages from global selection this insurer supports
+            applicableCoverages,
+            // Store selected coverages for comparison dialog
+            selectedCoverages: applicableCoverages,
+          }
         }
       }
       
-      // Fallback for mock plans (shouldn't happen with API data)
-      const factor = idvChoice === "min" ? 0.95 : idvChoice === "max" ? 1.05 : 1
-      const NCB_PCT = 20
-      const GST_PCT = 18
-
-      const base = Math.round(p.price * factor)
-      const ncb = Math.round(base * (NCB_PCT / 100))
-      const discount = p.discountPct ? Math.round(base * (p.discountPct / 100)) : 0
-      const subtotal = Math.max(0, base - ncb - discount)
-      const gst = Math.round(subtotal * (GST_PCT / 100))
-      const total = subtotal + gst
-
+      // No adjustment needed for mock plans - they don't have IDV
       return {
         ...p,
-        idv: Math.round(p.idv * factor),
-        price: total,
-        breakdown: {
-          base,
-          addons: 0,
-          ncbPct: NCB_PCT,
-          ncb,
-          discount,
-          subtotal,
-          gstPct: GST_PCT,
-          gst,
-          total,
-        },
         applicableCoverages: [],
       }
     })
-  }, [apiPlans, planTypeFilter, selectedCoverages, idvChoice, idvSlider])
+  }, [apiPlans, planTypeFilter, selectedCoverages, selectedIDV, theme.coverageMode])
 
   const toggle = (id: string) => {
     setSelected((s) => {
@@ -684,21 +768,327 @@ export default function PlansPage() {
   }
 
   // Toggle global coverage selection
-  const toggleCoverage = (coverageCode: string) => {
-    setSelectedCoverages(prev => {
-      const isSelected = prev.includes(coverageCode)
-      
-      if (isSelected) {
-        return prev.filter(c => c !== coverageCode)
-      } else {
-        return [...prev, coverageCode]
-      }
-    })
+  const toggleCoverage = async (coverageCode: string) => {
+    const newSelectedCoverages = selectedCoverages.includes(coverageCode)
+      ? selectedCoverages.filter(c => c !== coverageCode)
+      : [...selectedCoverages, coverageCode]
+    
+    setSelectedCoverages(newSelectedCoverages)
+    
+    // ✅ Check coverage mode
+    if (theme.coverageMode === 'dynamic-pricing') {
+      // Dynamic mode: No API call, premium updates happen in plan cards via calculateDynamicPremium
+      console.log('🎯 Dynamic mode: Coverage toggled client-side', {
+        coverage: coverageCode,
+        selected: newSelectedCoverages
+      })
+      // Premium recalculation will happen automatically in useMemo below
+    } else {
+      // Manual fetch mode: API call to get new quotes
+      console.log('📡 Manual mode: Fetching updated quotes from API')
+      await refetchQuotesWithUpdates({
+        coverages: newSelectedCoverages,
+        idv: selectedIDV,
+        reason: 'coverage_change'
+      })
+    }
   }
 
   // Clear all selected coverages
-  const clearAllCoverages = () => {
+  const clearAllCoverages = async () => {
     setSelectedCoverages([])
+    
+    // ✅ Check coverage mode
+    if (theme.coverageMode === 'dynamic-pricing') {
+      // Dynamic mode: No API call, just clear selections
+      console.log('🎯 Dynamic mode: Coverages cleared client-side')
+    } else {
+      // Manual fetch mode: API call to get quotes without coverages
+      console.log('📡 Manual mode: Fetching quotes without coverages')
+      await refetchQuotesWithUpdates({
+        coverages: [],
+        idv: selectedIDV,
+        reason: 'coverage_clear'
+      })
+    }
+  }
+
+  // Refetch quotes when IDV or coverages change
+  const refetchQuotesWithUpdates = async (options: {
+    coverages?: string[]
+    idv?: number | null
+    reason: 'idv_change' | 'coverage_change' | 'coverage_clear'
+  }) => {
+    try {
+      const { coverages = selectedCoverages, idv = selectedIDV, reason } = options
+      
+      // Get stored quote IDs
+      const vehicle = JSON.parse(localStorage.getItem('vehicle.selected') || '{}')
+      const regNumber = vehicle.regNumber
+      const storedQuoteIdsKey = `quotes.ids.${regNumber}`
+      const storedQuoteIdsStr = localStorage.getItem(storedQuoteIdsKey)
+      
+      if (!storedQuoteIdsStr) {
+        console.warn('⚠️ No quote IDs found for refetch')
+        toast.error('Unable to update quotes. Please refresh the page.')
+        return
+      }
+      
+      const quoteIds = JSON.parse(storedQuoteIdsStr)
+      
+      // Get clientLeadId - try Redux first, then localStorage
+      let clientLeadId = leadData?.clientLeadId
+      
+      if (!clientLeadId) {
+        // Try to restore from localStorage
+        const leadDataKey = `vehicle.lead.${regNumber}`
+        const leadDataStr = localStorage.getItem(leadDataKey)
+        
+        if (leadDataStr) {
+          try {
+            const storedLeadData = JSON.parse(leadDataStr)
+            clientLeadId = storedLeadData.leadData?.clientLeadId
+            
+            // Restore to Redux for future use
+            if (clientLeadId && storedLeadData.leadData) {
+              dispatch(setLeadData({
+                leadTransactionId: storedLeadData.leadData.leadTransactionId,
+                salesLeadId: storedLeadData.leadData.salesLeadId,
+                clientLeadId: storedLeadData.leadData.clientLeadId,
+              }))
+              console.log('✅ Restored leadData from localStorage:', clientLeadId)
+            }
+          } catch (error) {
+            console.error('Failed to parse stored lead data:', error)
+          }
+        }
+      }
+      
+      if (!clientLeadId) {
+        console.error('❌ No lead ID found in Redux or localStorage')
+        toast.error('Session expired. Please go back and try again.')
+        router.push('/vehicle')
+        return
+      }
+      
+      console.log('✅ Using clientLeadId:', clientLeadId)
+      
+      setIsRefetching(true)
+      const toastId = reason === 'idv_change' ? 'idv-update' : 'coverage-update'
+      toast.loading(
+        reason === 'idv_change' 
+          ? 'Updating IDV...' 
+          : 'Updating coverage...',
+        { id: toastId }
+      )
+      
+      // Get vehicle and customer details from localStorage
+      const apiDataKey = `vehicle.api.${regNumber}`
+      const apiDataStr = localStorage.getItem(apiDataKey)
+      
+      if (!apiDataStr) {
+        throw new Error('Vehicle data not found')
+      }
+      
+      const apiData = JSON.parse(apiDataStr)
+      const rawData = apiData.rawData || apiData.fullResponse?.results?.[0]?._rawData?.data || {}
+      
+      const vehicleDetails = {
+        make: rawData.enMake || vehicle.make,
+        model: rawData.enModel || rawData.model || vehicle.model,
+        variant: rawData.variant || vehicle.variant,
+        rtoCode: rawData.vehicleDetails?.rtoCode?.internalName || vehicle.regNo?.substring(0, 4),
+        dateOfRegistration: rawData.regDate || vehicle.regDate,
+        registrationNo: rawData.regNo || vehicle.regNumber,
+        vehicleType: '2W',
+      }
+      
+      const customerDetails = {
+        gender: rawData.customerDetails?.gender || 'MALE',
+        pincode: rawData.customerDetails?.pincode || '125001',
+        dobOrDoi: rawData.customerDetails?.dobOrDoi || '05/11/1991',
+        fullName: rawData.owner || rawData.customerDetails?.fullName || 'Customer',
+        customerType: 'INDIVIDUAL',
+        mobileNumber: rawData.customerDetails?.mobileNumber || '9999999999',
+      }
+      
+      // Build cleaned previousPolicyDetails - only include necessary fields
+      const rawPreviousPolicy = rawData.previousPolicyDetails || {}
+      const ncb = ncbPercentage || 0
+      const previousPolicyDetails = {
+        planType: rawPreviousPolicy.recommendedPlanType?.internalName || '1OD+1TP',
+        validTill: rawPreviousPolicy.validTill || rawPreviousPolicy.tpExpiryDate || '',
+        insurerCode: rawPreviousPolicy.insurerCode || '',
+        noClaimBonus: ncb?.toString() || rawPreviousPolicy.suggestedNoClaimBonus?.internalName || '0',
+        odExpiryDate: rawPreviousPolicy.odExpiryDate || rawPreviousPolicy.validTill || '',
+        tpExpiryDate: rawPreviousPolicy.tpExpiryDate || rawPreviousPolicy.validTill || '',
+        hasFiledClaim: rawPreviousPolicy.hasFiledClaim || 'false',
+        prevInsurerCode: rawPreviousPolicy.insurerCode || '',
+        coverages: []
+      }
+      
+      // Determine IDV value to send
+      let idvValue: string | number = 'minimumIdv'
+      if (idv !== null && idvRanges) {
+        if (idv === idvRanges.min) {
+          idvValue = 'minimumIdv'
+        } else if (idv === idvRanges.max) {
+          idvValue = 'maximumIdv'
+        } else if (idv === idvRanges.default) {
+          idvValue = 'defaultIdv'
+        } else {
+          idvValue = idv // actual number
+        }
+      }
+      
+      // Build coverages array - format: [{coverageCode, coverageValue}]
+      const allCoveragesList = [
+        'PACover',
+        'roadsideAssistance',
+        'consumable',
+        'engineProtection',
+        'ncbProtection',
+        'tyreProtection',
+        'electricalAccessories',
+        'nonElectricalAccessories',
+        'depreciation',
+        'zeroDep',
+        'keyAndLockReplacement',
+        'returnToInvoice',
+        'invoiceCover',
+        'lossOfPersonalBelongings',
+        'rimProtection',
+        'externalBiFuelKit',
+        'llPaidDriver',
+        'unnamedPaidDriver',
+      ]
+      
+      const coveragesArray = allCoveragesList.map(code => ({
+        coverageCode: code,
+        coverageValue: coverages.includes(code) ? "true" : "false"
+      }))
+      
+      // Plan types to refetch (skip 1TP for IDV changes, include all for coverage changes)
+      const planTypesToRefetch = reason === 'idv_change' 
+        ? ['1OD+1TP', '1OD']
+        : ['1OD+1TP', '1OD', '1TP']
+      
+      // Make parallel API calls
+      const quotePromises = planTypesToRefetch.map(planType => {
+        const quoteId = planType === '1OD+1TP' 
+          ? quoteIds.comprehensive
+          : planType === '1OD'
+            ? quoteIds.ownDamage
+            : quoteIds.thirdParty
+        
+        if (!quoteId) {
+          console.warn(`⚠️ No quoteId found for ${planType}`)
+          return null
+        }
+        
+        // Get all plan insurers from Redux for quoteFrom
+        const allInsurerCodes = new Set<string>()
+        if (quotesData.comprehensive?.quotes) {
+          quotesData.comprehensive.quotes.forEach((q: any) => {
+            if (q.insurerCode) allInsurerCodes.add(q.insurerCode)
+          })
+        }
+        if (quotesData.ownDamage?.quotes) {
+          quotesData.ownDamage.quotes.forEach((q: any) => {
+            if (q.insurerCode) allInsurerCodes.add(q.insurerCode)
+          })
+        }
+        if (quotesData.thirdParty?.quotes) {
+          quotesData.thirdParty.quotes.forEach((q: any) => {
+            if (q.insurerCode) allInsurerCodes.add(q.insurerCode)
+          })
+        }
+        
+        // ✅ Ensure quoteFrom is never empty - fallback to default insurers
+        const quoteFrom = allInsurerCodes.size > 0 
+          ? Array.from(allInsurerCodes) 
+          : ['DIGIT', 'ICICI_DIGITAL']
+        
+        // Build request payload - matching expected format
+        const payload: any = {
+          quoteFrom, // ✅ Array of insurer codes
+          clientLeadId, // ✅ Client lead ID
+          quoteId, // ✅ Quote ID for this plan type
+          planType, // ✅ Plan type at root level
+          registrationNo: vehicleDetails.registrationNo, // ✅ Registration number at root level
+          vehicleDetails,
+          customerDetails,
+          previousPolicyDetails,
+          newInsuranceDetails: {
+            planType: planType, // ✅ Plan type in newInsuranceDetails
+            coverages: coveragesArray, // ✅ User's updated coverage selections
+          }
+        }
+        
+        // Only add IDV for plans that support it (1OD+1TP and 1OD)
+        if (planType === '1OD+1TP' || planType === '1OD') {
+          payload.newInsuranceDetails.idv = idvValue // ✅ User's updated IDV selection
+        }
+        
+        console.log(`📤 Sending ${planType} quote update request:`, JSON.stringify(payload, null, 2))
+        
+        return axios.post('/api/motor/quotes', payload)
+          .then(response => ({
+            planType,
+            data: response.data,
+          }))
+          .catch(error => ({
+            planType,
+            error: error.response?.data?.message || 'Failed to update quotes',
+          }))
+      }).filter(Boolean)
+      
+      const results = await Promise.all(quotePromises)
+      
+      // Check for errors
+      const hasErrors = results.some((result: any) => result?.error)
+      if (hasErrors) {
+        const errorResults = results.filter((result: any) => result?.error)
+        console.error('❌ Some quotes failed to update:', errorResults)
+        throw new Error('Failed to update some quotes')
+      }
+      
+      // Manually trigger Redux state update by dispatching the fulfilled action
+      // This is necessary because we're not using the thunk directly
+      results.forEach((result: any) => {
+        if (result && result.data && !result.error) {
+          // Update the specific quote type in Redux state
+          if (result.planType === '1OD+1TP') {
+            // Update comprehensive quotes
+            dispatch(updateComprehensiveQuotes(result.data))
+          } else if (result.planType === '1OD') {
+            // Update own damage quotes
+            dispatch(updateOwnDamageQuotes(result.data))
+          } else if (result.planType === '1TP') {
+            // Update third party quotes
+            dispatch(updateThirdPartyQuotes(result.data))
+          }
+        }
+      })
+      
+      // Force component re-render by toggling refetch state
+      setIsRefetching(false)
+      await new Promise(resolve => setTimeout(resolve, 100))
+      
+      toast.success(
+        reason === 'idv_change'
+          ? 'IDV updated successfully'
+          : 'Coverage updated successfully',
+        { id: toastId }
+      )
+      
+    } catch (error: any) {
+      console.error('❌ Failed to update quotes:', error)
+      setIsRefetching(false)
+      toast.error('Failed to update quotes. Please try again.', { 
+        id: options.reason === 'idv_change' ? 'idv-update' : 'coverage-update' 
+      })
+    }
   }
 
   const handleBuy = (id: string) => {
@@ -895,7 +1285,7 @@ export default function PlansPage() {
             {/* Sidebar with IDV and Coverage Selector */}
             <div className="space-y-3">
               {/* IDV Adjustment */}
-              {planTypeFilter !== "third-party" && (
+              {planTypeFilter !== "third-party" && idvRanges && selectedIDV !== null && (
                 <div className="flex-shrink-0">
                   <div className="rounded-xl border border-border bg-elevated shadow-sm p-4">
                     <div className="flex items-center gap-2 mb-3">
@@ -908,12 +1298,21 @@ export default function PlansPage() {
                       </div>
                     </div>
                     <IDVAdjustmentDialog
-                      currentIDV={plans[0]?.idv || 525000}
-                      idvChoice={idvChoice}
-                      idvSlider={idvSlider}
-                      onIDVChange={(choice, slider) => {
-                        setIdvChoice(choice)
-                        setIdvSlider(slider)
+                      currentIDV={selectedIDV}
+                      minIDV={idvRanges.min}
+                      maxIDV={idvRanges.max}
+                      defaultIDV={idvRanges.default}
+                      selectedIDV={selectedIDV}
+                      onIDVChange={async (newIDV) => {
+                        setSelectedIDV(newIDV)
+                        console.log('IDV changed to:', newIDV)
+                        
+                        // Refetch quotes with new IDV
+                        await refetchQuotesWithUpdates({
+                          idv: newIDV,
+                          coverages: selectedCoverages,
+                          reason: 'idv_change'
+                        })
                       }}
                     />
                   </div>
@@ -931,7 +1330,7 @@ export default function PlansPage() {
 
           <div className="space-y-6 animate-slide-up">
             {/* Mobile Coverage Selector & IDV Adjustment */}
-            <div className="md:hidden space-y-3">
+            <div className="md:hidden grid grid-cols-1 min-[480px]:grid-cols-2 gap-2.5 sm:gap-3">
               {/* Coverage Selector - Mobile Sheet */}
               <CoverageSelector
                 selectedCoverages={selectedCoverages}
@@ -940,27 +1339,26 @@ export default function PlansPage() {
               />
               
               {/* IDV Adjustment */}
-              {planTypeFilter !== "third-party" && (
-                <div className="rounded-xl border border-border bg-elevated shadow-sm p-3">
-                  <div className="flex items-center gap-2 mb-2">
-                    <div className="p-1.5 rounded-lg bg-gradient-to-br from-primary/10 to-accent/10 border border-primary/20">
-                      <Calculator className="size-3.5 text-primary" />
-                    </div>
-                    <div className="flex-1">
-                      <div className="text-sm font-bold text-foreground">Vehicle Value</div>
-                      <p className="text-[9px] text-muted-foreground leading-tight">Adjust your IDV</p>
-                    </div>
-                  </div>
-                  <IDVAdjustmentDialog
-                    currentIDV={plans[0]?.idv || 525000}
-                    idvChoice={idvChoice}
-                    idvSlider={idvSlider}
-                    onIDVChange={(choice, slider) => {
-                      setIdvChoice(choice)
-                      setIdvSlider(slider)
-                    }}
-                  />
-                </div>
+              {planTypeFilter !== "third-party" && idvRanges && selectedIDV !== null && (
+                <IDVAdjustmentDialog
+                  compact
+                  currentIDV={selectedIDV}
+                  minIDV={idvRanges.min}
+                  maxIDV={idvRanges.max}
+                  defaultIDV={idvRanges.default}
+                  selectedIDV={selectedIDV}
+                  onIDVChange={async (newIDV) => {
+                    setSelectedIDV(newIDV)
+                    console.log('IDV changed to:', newIDV)
+                    
+                    // Refetch quotes with new IDV
+                    await refetchQuotesWithUpdates({
+                      idv: newIDV,
+                      coverages: selectedCoverages,
+                      reason: 'idv_change'
+                    })
+                  }}
+                />
               )}
             </div>
 

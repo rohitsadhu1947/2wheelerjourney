@@ -14,6 +14,8 @@ import { RegistrationDatePicker, PolicyExpiryDatePicker } from "@/components/ui/
 import { useAppDispatch, useAppSelector } from "@/lib/store"
 import { fetchAllQuotes, setNCBPercentage } from "@/lib/store/slices/vehicleSlice"
 import { toast } from "sonner"
+import { useThemeConfig } from "@/components/theme-config-provider"
+import { getAllCoveragesEnabled, getAllCoveragesDisabled } from "@/lib/utils/coverage"
 
 type Vehicle = {
   regNumber: string
@@ -65,6 +67,7 @@ export function VehicleDetails({ vehicle: initial }: { vehicle: Vehicle }) {
   const router = useRouter()
   const dispatch = useAppDispatch()
   const { leadData, loading } = useAppSelector(state => state.vehicle)
+  const { theme } = useThemeConfig() // Get theme config including coverageMode
   const [vehicle, setVehicle] = useState<Vehicle>(initial)
   const [editReg, setEditReg] = useState(false)
   const [editSpec, setEditSpec] = useState(false)
@@ -340,6 +343,10 @@ export function VehicleDetails({ vehicle: initial }: { vehicle: Vehicle }) {
           ncbPercentage: ncbValue,
           idvPreference: 'minimumIdv',
           applicablePlanTypes,
+          // ✅ Set coverages based on coverage mode
+          coverages: theme.coverageMode === 'dynamic-pricing' 
+            ? getAllCoveragesEnabled()  // Fetch all coverages with pricing
+            : getAllCoveragesDisabled(), // Fetch with no coverages (current behavior)
         }))
 
         if (fetchAllQuotes.fulfilled.match(result)) {
@@ -657,8 +664,16 @@ export function VehicleDetails({ vehicle: initial }: { vehicle: Vehicle }) {
                 size="lg"
                 className="w-full md:w-auto h-11 shadow-glow font-bold text-base px-8"
                 onClick={handleViewQuotes}
+                disabled={isFetchingQuotes}
               >
-                View Quotes →
+                {isFetchingQuotes ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin mr-2" />
+                    Loading...
+                  </>
+                ) : (
+                  "View Quotes →"
+                )}
               </Button>
             </div>
           </div>
@@ -739,25 +754,28 @@ export function VehicleDetails({ vehicle: initial }: { vehicle: Vehicle }) {
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {ncbOptions.map((ncb) => (
-                    <Button
+                    <button
                       key={ncb}
                       type="button"
-                      variant={selectedNCB === ncb ? "default" : "outline"}
                       onClick={() => handleNCBSelection(ncb)}
-                      className="h-12 flex-col gap-0.5"
+                      className={cn(
+                        "h-12 rounded-lg border transition-all duration-200",
+                        "flex flex-col items-center justify-center gap-0.5",
+                        "hover:border-primary/50 hover:bg-primary/5",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+                        selectedNCB === ncb
+                          ? "border-primary bg-primary/10 text-primary shadow-sm"
+                          : "border-border bg-background text-foreground"
+                      )}
                     >
                       <span className="text-base font-semibold">{ncb}%</span>
                       {selectedNCB === ncb && (
                         <CheckCircle2 className="size-3 opacity-80" />
                       )}
-                    </Button>
+                    </button>
                   ))}
                 </div>
-                {selectedNCB !== null && selectedNCB > 0 && (
-                  <p className="text-xs text-muted-foreground text-center">
-                    You'll get {selectedNCB}% discount on your premium
-                  </p>
-                )}
+                
               </div>
             )}
           </div>

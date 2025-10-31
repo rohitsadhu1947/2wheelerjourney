@@ -11,17 +11,22 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { 
       clientLeadId,
+      quoteId, // ✅ Quote ID for update operation
       planType, // "1OD+1TP" (Comprehensive), "1OD" (Own Damage), "1TP" (Third Party)
+      registrationNo, // ✅ Registration number at root level
+      quoteFrom, // ✅ Array of insurer codes
       vehicleDetails,
       customerDetails,
       previousPolicyDetails,
+      newInsuranceDetails, // ✅ Contains user's IDV and coverage updates
+      // Legacy fields (for backward compatibility)
       idvPreference = 'minimumIdv',
       ncbPercentage = 0,
       coverages = {},
       quoteProviders = ['DIGIT', 'ICICI_DIGITAL'],
     } = body
 
-    if (!clientLeadId || !planType || !vehicleDetails?.registrationNo) {
+    if (!clientLeadId || !planType || (!vehicleDetails?.registrationNo && !registrationNo)) {
       return NextResponse.json(
         { 
           success: false, 
@@ -31,59 +36,72 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    console.log(`🔄 Fetching ${planType} quotes for vehicle:`, vehicleDetails.registrationNo)
+    const regNo = registrationNo || vehicleDetails?.registrationNo
+    
+    console.log(`🔄 ${quoteId ? 'Updating' : 'Fetching'} ${planType} quotes for vehicle:`, regNo)
+    if (quoteId) {
+      console.log(`📝 Using quoteId for update:`, quoteId)
+    }
 
-    // Prepare coverages array - all coverages enabled by default
-    const coveragesArray = [
-      { coverageCode: "zeroDep", coverageValue: "true" },
-      { coverageCode: "engineProtection", coverageValue: "true" },
-      { coverageCode: "roadsideAssistance", coverageValue: "true" },
-      { coverageCode: "invoiceCover", coverageValue: "true" },
-      { coverageCode: "consumable", coverageValue: "true" },
-      { coverageCode: "tyreProtection", coverageValue: "true" },
-      { coverageCode: "rimProtection", coverageValue: "true" },
-      { coverageCode: "lossOfPersonalBelongings", coverageValue: "true" },
-      { coverageCode: "PACover", coverageValue: "true" },
-      { coverageCode: "llPaidDriver", coverageValue: "true" },
-      { coverageCode: "unnamedPaidDriver", coverageValue: "true" },
-      { coverageCode: "electricalAccessories", coverageValue: "true" },
-      { coverageCode: "nonElectricalAccessories", coverageValue: "true" },
-      { coverageCode: "externalBiFuelKit", coverageValue: "true" },
-    ]
-
-    // Prepare request payload matching the API structure
+    // Prepare request payload matching the backend API structure
     const payload: any = {
-      quoteFrom: quoteProviders,
+      quoteFrom: (quoteFrom && quoteFrom.length > 0) ? quoteFrom : quoteProviders, // ✅ Use provided quoteFrom or default (never empty)
       clientLeadId,
+      planType, // ✅ Plan type at root level
+      registrationNo: regNo, // ✅ Registration at root level
       vehicleDetails: {
         make: vehicleDetails.make,
         model: vehicleDetails.model,
         variant: vehicleDetails.variant,
-        rtoCode: vehicleDetails.rtoCode || vehicleDetails.registrationNo?.substring(0, 4),
-        dateOfRegistration: vehicleDetails.registrationDate,
-        registrationNo: vehicleDetails.registrationNo,
-        vehicleType: "2W",
+        rtoCode: regNo?.substring(0, 4) || vehicleDetails.rtoCode,
+        dateOfRegistration: vehicleDetails.dateOfRegistration || vehicleDetails.registrationDate,
+        registrationNo: regNo,
+        vehicleType: vehicleDetails.vehicleType || "2W",
       },
       customerDetails: {
         gender: customerDetails.gender || "MALE",
         pincode: customerDetails.pincode || "125001",
         dobOrDoi: customerDetails.dobOrDoi || "05/11/1991",
         fullName: customerDetails.fullName,
-        customerType: "INDIVIDUAL",
+        customerType: customerDetails.customerType || "INDIVIDUAL",
         mobileNumber: customerDetails.mobileNumber,
       },
-      newInsuranceDetails: {
-        idv: idvPreference, // 'minimumIdv', 'maximumIdv', or specific value
+    }
+    
+    // ✅ Handle newInsuranceDetails based on plan type
+    if (newInsuranceDetails) {
+      // Use provided newInsuranceDetails
+      payload.newInsuranceDetails = { ...newInsuranceDetails }
+      
+      // ✅ Remove IDV key for 1TP (Third Party) plans
+      if (planType === '1TP' && payload.newInsuranceDetails.idv) {
+        delete payload.newInsuranceDetails.idv
+      }
+    } else {
+      // Legacy fallback - build newInsuranceDetails from old fields
+      payload.newInsuranceDetails = {
         planType,
-        coverages: coveragesArray,
-      },
+        coverages: [],
+      }
+      
+      // ✅ Only add IDV for plans that support it (not 1TP)
+      if (planType !== '1TP') {
+        payload.newInsuranceDetails.idv = idvPreference
+      }
+    }
+    
+    // ✅ Add quoteId if present (for update operation)
+    if (quoteId) {
+      payload.quoteId = quoteId
     }
 
     // Add previousPolicyDetails if available
     if (previousPolicyDetails) {
       payload.previousPolicyDetails = previousPolicyDetails
     }
-
+    
+    console.log("📤 QUOTE PAYLOAD---->", JSON.stringify(payload, null, 2));
+    
     // Call backend API with extended timeout
     const response = await backendClient.post(
       '/motor/v2/2W/quotes',
@@ -95,7 +113,7 @@ export async function POST(request: NextRequest) {
       }
     )
 
-    console.log(`✅ ${planType} quotes fetched successfully`)
+    console.log(`✅ ${planType} quotes ${quoteId ? 'updated' : 'fetched'} successfully`)
 
     // Extract quotes from nested data structure
     const responseData = response.data?.data || response.data
@@ -105,10 +123,10 @@ export async function POST(request: NextRequest) {
       success: true,
       planType,
       quotes: quotesArray,
-      quoteId: responseData?.quoteId,
+      quoteId: responseData?.quoteId || quoteId, // Return the quoteId (new or existing)
       idvRange: responseData?.idvRange,
       applicableCoverages: responseData?.applicableCoverages,
-      message: 'Quotes fetched successfully',
+      message: quoteId ? 'Quotes updated successfully' : 'Quotes fetched successfully',
       _rawData: response.data,
     })
 

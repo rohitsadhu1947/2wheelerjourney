@@ -216,6 +216,32 @@ export function DatePicker({
     setCurrentMonth(newDate)
   }
 
+  // Check if navigation should be disabled
+  const isPreviousMonthDisabled = React.useMemo(() => {
+    if (!fromDate) return false
+    const previousMonth = new Date(currentMonth)
+    previousMonth.setMonth(previousMonth.getMonth() - 1)
+    return previousMonth < new Date(fromDate.getFullYear(), fromDate.getMonth(), 1)
+  }, [currentMonth, fromDate])
+
+  const isNextMonthDisabled = React.useMemo(() => {
+    if (!toDate) return false
+    const nextMonth = new Date(currentMonth)
+    nextMonth.setMonth(nextMonth.getMonth() + 1)
+    return nextMonth > new Date(toDate.getFullYear(), toDate.getMonth(), 1)
+  }, [currentMonth, toDate])
+
+  // Filter available months based on current year and date range
+  const availableMonths = React.useMemo(() => {
+    const currentYear = currentMonth.getFullYear()
+    return months.map((month, index) => {
+      const isDisabled = 
+        (fromDate && currentYear === fromDate.getFullYear() && index < fromDate.getMonth()) ||
+        (toDate && currentYear === toDate.getFullYear() && index > toDate.getMonth())
+      return { name: month, index, isDisabled }
+    })
+  }, [currentMonth, fromDate, toDate, months])
+
   if (allowManualInput) {
     return (
       <div className="space-y-1">
@@ -253,6 +279,7 @@ export function DatePicker({
                     size="icon"
                     className="h-7 w-7"
                     onClick={handlePreviousMonth}
+                    disabled={isPreviousMonthDisabled}
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
@@ -266,9 +293,13 @@ export function DatePicker({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {months.map((month, index) => (
-                          <SelectItem key={index} value={index.toString()}>
-                            {month}
+                        {availableMonths.map(({ name, index, isDisabled }) => (
+                          <SelectItem 
+                            key={index} 
+                            value={index.toString()}
+                            disabled={isDisabled}
+                          >
+                            {name}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -296,6 +327,7 @@ export function DatePicker({
                     size="icon"
                     className="h-7 w-7"
                     onClick={handleNextMonth}
+                    disabled={isNextMonthDisabled}
                   >
                     <ChevronRight className="h-4 w-4" />
                   </Button>
@@ -351,6 +383,7 @@ export function DatePicker({
               size="icon"
               className="h-7 w-7"
               onClick={handlePreviousMonth}
+              disabled={isPreviousMonthDisabled}
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
@@ -364,9 +397,13 @@ export function DatePicker({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {months.map((month, index) => (
-                    <SelectItem key={index} value={index.toString()}>
-                      {month}
+                  {availableMonths.map(({ name, index, isDisabled }) => (
+                    <SelectItem 
+                      key={index} 
+                      value={index.toString()}
+                      disabled={isDisabled}
+                    >
+                      {name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -394,6 +431,7 @@ export function DatePicker({
               size="icon"
               className="h-7 w-7"
               onClick={handleNextMonth}
+              disabled={isNextMonthDisabled}
             >
               <ChevronRight className="h-4 w-4" />
             </Button>

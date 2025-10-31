@@ -341,6 +341,33 @@ export function ThemeCustomizer() {
 
               <Separator />
 
+              {/* Coverage Mode Toggle */}
+              <div className="flex items-center justify-between p-4 rounded-xl border-2 border-border/50 bg-gradient-to-br from-card to-card/95">
+                <div className="flex items-center gap-3">
+                  <CheckCircle2 className="size-5 text-primary" />
+                  <div>
+                    <Label htmlFor="coverage-mode" className="text-base font-semibold">
+                      Dynamic Add-on Pricing
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      {theme.coverageMode === "dynamic-pricing" 
+                        ? "Client-side calculation (faster)" 
+                        : "API fetch on each toggle (current)"}
+                    </p>
+                  </div>
+                </div>
+                <Switch
+                  id="coverage-mode"
+                  checked={theme.coverageMode === "dynamic-pricing"}
+                  onCheckedChange={(checked) => {
+                    updateTheme({ coverageMode: checked ? "dynamic-pricing" : "manual-fetch" })
+                    showSavedIndicator()
+                  }}
+                />
+              </div>
+
+              <Separator />
+
               {/* Border Radius */}
               <div className="space-y-3">
                 <Label htmlFor="border-radius" className="text-base font-semibold flex items-center gap-2">

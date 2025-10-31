@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/sheet"
 import { Switch } from "@/components/ui/switch"
 import { getCoverageInfo, extractUserSelectableCoverages } from "@/lib/utils/coverage"
+import { useIsMobile } from "@/hooks/use-mobile"
 
 import { Shield, Check, X, Info, ChevronDown } from "lucide-react"
 
@@ -72,13 +73,26 @@ export type Plan = {
       coverageValue: string
     }>
   }
-  // Calculated premium details (for dynamic pricing)
+  // Calculated premium details (for manual-fetch mode)
   calculatedPremium?: {
     basePremium: number
     coveragesTotal: number
     subtotal: number
     gst: number
     total: number
+  }
+  // Dynamic premium details (for dynamic-pricing mode)
+  dynamicPremium?: {
+    basePremium: number // OD + TP only
+    addonsTotal: number // Sum of selected coverage amounts
+    subtotal: number // basePremium + addonsTotal
+    gst: number // 18% of subtotal
+    total: number // subtotal + gst
+    selectedCoverages: Array<{
+      code: string
+      name: string
+      amount: number
+    }>
   }
   // Applicable coverages from global selection that this insurer supports
   applicableCoverages?: string[]
@@ -137,6 +151,7 @@ export function PlanCard({
   selectedCoverages?: string[] // Applicable coverages for this insurer
   globalCoverages?: string[] // All globally selected coverages
 }) {
+  const isMobile = useIsMobile()
   const perMonth = Math.max(1, Math.round(plan.price / 12))
   const logoUrl = INSURER_LOGOS[plan.insurer] || "/insurer-logo.jpg"
   
@@ -232,7 +247,7 @@ export function PlanCard({
                   Details
                 </Button>
               </SheetTrigger>
-              <SheetContent className="overflow-y-auto">
+              <SheetContent side={isMobile ? "bottom" : "right"} className="h-[95vh] md:h-auto md:max-w-lg overflow-y-auto">
                 <SheetHeader>
                   <div className="flex items-center gap-3">
                     <div className="relative flex items-center justify-center size-16 rounded-lg bg-white border border-border/50 p-2 shadow-sm">
@@ -291,33 +306,53 @@ export function PlanCard({
                   </div>
 
                   {/* Premium Breakdown */}
-                  {plan.calculatedPremium && (
+                  {(plan.calculatedPremium || plan.dynamicPremium) && (
                     <div className="rounded-lg border border-border/50 bg-card p-4">
                       <div className="text-sm font-semibold mb-3">Premium Breakdown</div>
                       <div className="space-y-2.5">
-                        {/* Base Premium */}
+                        {/* Base Premium (OD + TP without add-ons) */}
                         <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">Base Premium</span>
-                          <span className="font-semibold">₹{plan.calculatedPremium.basePremium.toLocaleString()}</span>
+                          <span className="text-muted-foreground">Base Premium (OD + TP)</span>
+                          <span className="font-semibold">
+                            ₹{(plan.dynamicPremium?.basePremium || plan.calculatedPremium?.basePremium || 0).toLocaleString()}
+                          </span>
                         </div>
                         
-                        {/* NCB Discount if applicable */}
+                        {/* NCB Discount if applicable (already included in base premium) */}
                         {plan.premiumBreakup?.noClaimBonus && plan.premiumBreakup.noClaimBonus < 0 && (
-                          <div className="flex justify-between text-sm">
-                            <span className="text-muted-foreground flex items-center gap-1">
-                              NCB Discount
+                          <div className="flex justify-between text-sm text-muted-foreground">
+                            <span className="flex items-center gap-1 text-xs">
+                              (includes NCB discount
                               {plan.premiumBreakup.ncbPercentage && (
-                                <span className="text-xs">({plan.premiumBreakup.ncbPercentage}%)</span>
+                                <span>{plan.premiumBreakup.ncbPercentage}%</span>
                               )}
+                              )
                             </span>
-                            <span className="font-semibold text-green-600">
-                              ₹{Math.abs(plan.premiumBreakup.noClaimBonus).toLocaleString()}
+                            <span className="text-xs text-green-600">
+                              -₹{Math.abs(plan.premiumBreakup.noClaimBonus).toLocaleString()}
                             </span>
                           </div>
                         )}
                         
-                        {/* Add-ons Total */}
-                        {plan.calculatedPremium.coveragesTotal > 0 && (
+                        {/* Dynamic Mode: Show individual selected add-ons */}
+                        {plan.dynamicPremium && plan.dynamicPremium.selectedCoverages.length > 0 && (
+                          <>
+                            <div className="text-xs font-semibold text-muted-foreground mt-3 mb-1.5">
+                              Selected Add-ons ({plan.dynamicPremium.selectedCoverages.length})
+                            </div>
+                            {plan.dynamicPremium.selectedCoverages.map((coverage) => (
+                              <div key={coverage.code} className="flex justify-between text-sm pl-2">
+                                <span className="text-muted-foreground text-xs">• {coverage.name}</span>
+                                <span className="font-medium text-xs text-primary">
+                                  +₹{coverage.amount.toLocaleString()}
+                                </span>
+                              </div>
+                            ))}
+                          </>
+                        )}
+                        
+                        {/* Manual Mode: Show total add-ons */}
+                        {plan.calculatedPremium && plan.calculatedPremium.coveragesTotal > 0 && (
                           <div className="flex justify-between text-sm">
                             <span className="text-muted-foreground">
                               Add-ons ({selectedCoverages.length} selected)
@@ -334,13 +369,17 @@ export function PlanCard({
                         {/* Subtotal */}
                         <div className="flex justify-between text-sm">
                           <span className="text-muted-foreground">Subtotal</span>
-                          <span className="font-semibold">₹{plan.calculatedPremium.subtotal.toLocaleString()}</span>
+                          <span className="font-semibold">
+                            ₹{(plan.dynamicPremium?.subtotal || plan.calculatedPremium?.subtotal || 0).toLocaleString()}
+                          </span>
                         </div>
                         
-                        {/* GST */}
+                        {/* GST (18%) */}
                         <div className="flex justify-between text-sm">
                           <span className="text-muted-foreground">GST (18%)</span>
-                          <span className="font-semibold">₹{plan.calculatedPremium.gst.toLocaleString()}</span>
+                          <span className="font-semibold">
+                            ₹{(plan.dynamicPremium?.gst || plan.calculatedPremium?.gst || 0).toLocaleString()}
+                          </span>
                         </div>
                         
                         {/* Total */}
@@ -348,7 +387,7 @@ export function PlanCard({
                           <div className="flex justify-between">
                             <span className="font-bold text-base">Total Premium</span>
                             <span className="font-bold text-base bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-                              ₹{plan.calculatedPremium.total.toLocaleString()}
+                              ₹{(plan.dynamicPremium?.total || plan.calculatedPremium?.total || plan.price).toLocaleString()}
                             </span>
                           </div>
                         </div>
@@ -518,7 +557,7 @@ export function PlanCard({
                 View Details
               </Button>
             </SheetTrigger>
-          <SheetContent className="overflow-y-auto">
+          <SheetContent side={isMobile ? "bottom" : "right"} className="overflow-y-auto">
             <SheetHeader>
               <div className="flex items-center gap-3">
                 <div className="relative flex items-center justify-center size-16 rounded-lg bg-white border border-border/50 p-2 shadow-sm">
@@ -577,33 +616,53 @@ export function PlanCard({
               </div>
 
               {/* Premium Breakdown */}
-              {plan.calculatedPremium && (
+              {(plan.calculatedPremium || plan.dynamicPremium) && (
                 <div className="rounded-lg border border-border/50 bg-card p-4">
                   <div className="text-sm font-semibold mb-3">Premium Breakdown</div>
                   <div className="space-y-2.5">
-                    {/* Base Premium */}
+                    {/* Base Premium (OD + TP without add-ons) */}
                     <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Base Premium</span>
-                      <span className="font-semibold">₹{plan.calculatedPremium.basePremium.toLocaleString()}</span>
+                      <span className="text-muted-foreground">Base Premium (OD + TP)</span>
+                      <span className="font-semibold">
+                        ₹{(plan.dynamicPremium?.basePremium || plan.calculatedPremium?.basePremium || 0).toLocaleString()}
+                      </span>
                     </div>
                     
-                    {/* NCB Discount if applicable */}
+                    {/* NCB Discount if applicable (already included in base premium) */}
                     {plan.premiumBreakup?.noClaimBonus && plan.premiumBreakup.noClaimBonus < 0 && (
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground flex items-center gap-1">
-                          NCB Discount
+                      <div className="flex justify-between text-sm text-muted-foreground">
+                        <span className="flex items-center gap-1 text-xs">
+                          (includes NCB discount
                           {plan.premiumBreakup.ncbPercentage && (
-                            <span className="text-xs">({plan.premiumBreakup.ncbPercentage}%)</span>
+                            <span>{plan.premiumBreakup.ncbPercentage}%</span>
                           )}
+                          )
                         </span>
-                        <span className="font-semibold text-green-600">
-                          ₹{Math.abs(plan.premiumBreakup.noClaimBonus).toLocaleString()}
+                        <span className="text-xs text-green-600">
+                          -₹{Math.abs(plan.premiumBreakup.noClaimBonus).toLocaleString()}
                         </span>
                       </div>
                     )}
                     
-                    {/* Add-ons Total */}
-                    {plan.calculatedPremium.coveragesTotal > 0 && (
+                    {/* Dynamic Mode: Show individual selected add-ons */}
+                    {plan.dynamicPremium && plan.dynamicPremium.selectedCoverages.length > 0 && (
+                      <>
+                        <div className="text-xs font-semibold text-muted-foreground mt-3 mb-1.5">
+                          Selected Add-ons ({plan.dynamicPremium.selectedCoverages.length})
+                        </div>
+                        {plan.dynamicPremium.selectedCoverages.map((coverage) => (
+                          <div key={coverage.code} className="flex justify-between text-sm pl-2">
+                            <span className="text-muted-foreground text-xs">• {coverage.name}</span>
+                            <span className="font-medium text-xs text-primary">
+                              +₹{coverage.amount.toLocaleString()}
+                            </span>
+                          </div>
+                        ))}
+                      </>
+                    )}
+                    
+                    {/* Manual Mode: Show total add-ons */}
+                    {plan.calculatedPremium && plan.calculatedPremium.coveragesTotal > 0 && (
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">
                           Add-ons ({selectedCoverages.length} selected)
@@ -620,13 +679,17 @@ export function PlanCard({
                     {/* Subtotal */}
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Subtotal</span>
-                      <span className="font-semibold">₹{plan.calculatedPremium.subtotal.toLocaleString()}</span>
+                      <span className="font-semibold">
+                        ₹{(plan.dynamicPremium?.subtotal || plan.calculatedPremium?.subtotal || 0).toLocaleString()}
+                      </span>
                     </div>
                     
-                    {/* GST */}
+                    {/* GST (18%) */}
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">GST (18%)</span>
-                      <span className="font-semibold">₹{plan.calculatedPremium.gst.toLocaleString()}</span>
+                      <span className="font-semibold">
+                        ₹{(plan.dynamicPremium?.gst || plan.calculatedPremium?.gst || 0).toLocaleString()}
+                      </span>
                     </div>
                     
                     {/* Total */}
@@ -634,7 +697,7 @@ export function PlanCard({
                       <div className="flex justify-between">
                         <span className="font-bold text-base">Total Premium</span>
                         <span className="font-bold text-base bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-                          ₹{plan.calculatedPremium.total.toLocaleString()}
+                          ₹{(plan.dynamicPremium?.total || plan.calculatedPremium?.total || plan.price).toLocaleString()}
                         </span>
                       </div>
                     </div>

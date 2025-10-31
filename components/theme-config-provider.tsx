@@ -22,6 +22,9 @@ export type ThemeConfig = {
   
   // Plan Card Layout
   planCardLayout: "vertical" | "horizontal"
+  
+  // Coverage/Add-on Management Mode
+  coverageMode: "manual-fetch" | "dynamic-pricing"
 }
 
 const defaultTheme: ThemeConfig = {
@@ -35,6 +38,7 @@ const defaultTheme: ThemeConfig = {
   borderRadius: "0.5rem", // Medium
   darkMode: false,
   planCardLayout: "vertical",
+  coverageMode: "manual-fetch", // Default to current behavior
 }
 
 type ThemeContextType = {

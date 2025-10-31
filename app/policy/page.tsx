@@ -10,12 +10,12 @@ import { Shield, Download, CheckCircle2, Home, FileText, Car, Calendar, CreditCa
 import { Alert, AlertDescription } from "@/components/ui/alert"
 
 type PolicyData = {
-  orderId: string
-  paymentId: string
+  razorpay_order_id: string
+  razorpay_payment_id: string
+  razorpay_signature: string
   amount: number
-  planName: string
-  timestamp: string
-  status: string
+  transactionDateTime: string
+  vehicleRegNumber: string
 }
 
 type PolicyDownloadData = {
@@ -29,6 +29,7 @@ export default function PolicyPage() {
   const [vehicleData, setVehicleData] = useState<any>(null)
   const [planData, setPlanData] = useState<any>(null)
   const [downloading, setDownloading] = useState(false)
+  const [downloadError, setDownloadError] = useState<string>("")
   const [loadingPolicy, setLoadingPolicy] = useState(true)
   const [policyData, setPolicyData] = useState<PolicyDownloadData | null>(null)
   const [policyError, setPolicyError] = useState<string>("")
@@ -36,26 +37,34 @@ export default function PolicyPage() {
 
   useEffect(() => {
     try {
-      const payment = localStorage.getItem("paymentSuccess")
       const vehicle = localStorage.getItem("vehicle.selected")
       const checkout = localStorage.getItem("selectedCheckout")
 
-      if (payment) {
-        setPaymentData(JSON.parse(payment))
-      }
+      // Get vehicle data first to determine which payment data to load
       if (vehicle) {
-        setVehicleData(JSON.parse(vehicle))
+        const vehicleData = JSON.parse(vehicle)
+        setVehicleData(vehicleData)
+        
+        // Load payment data based on vehicle registration number
+        const regNumber = vehicleData?.regNumber || vehicleData?.registrationNo
+        if (regNumber) {
+          const paymentDataKey = `paymentData.${regNumber}`
+          const paymentDataStr = localStorage.getItem(paymentDataKey)
+          
+          if (paymentDataStr) {
+            const payment = JSON.parse(paymentDataStr)
+            setPaymentData(payment)
+            console.log('✅ Loaded payment data for vehicle:', regNumber, payment)
+          } else {
+            console.warn('⚠️ No payment data found for vehicle:', regNumber)
+          }
+        }
       }
+      
       if (checkout) {
         const checkoutData = JSON.parse(checkout)
         setPlanData(checkoutData.plan)
       }
-
-      // If no payment data, redirect to home
-      // if (!payment) {
-      //   router.push("/")
-      //   return
-      // }
 
       // Fetch policy document
       fetchPolicyDocument()
@@ -111,14 +120,9 @@ export default function PolicyPage() {
 
       console.log('✅ Policy document fetched successfully')
       console.log('Policy Number:', result?.policyData?.policyNo)
-      setPaymentData({
-        orderId: result?.policyData?.policyNo,
-        paymentId: result?.policyData?.policyNo,
-        amount: result?.policyData?.amount,
-        planName: result?.policyData?.planName,
-        timestamp: result?.policyData?.timestamp,
-        status: result?.policyData?.status,
-      })
+      
+      // Only store policy data, not payment data
+      // Payment data should come from localStorage (paymentData.{vehicleRegNumber})
       setPolicyData(result?.policyData)
 
       // Create blob URL for PDF preview
@@ -154,6 +158,7 @@ export default function PolicyPage() {
     }
 
     setDownloading(true)
+    setDownloadError("") // Clear any previous errors
 
     try {
       // Convert base64 to blob
@@ -175,7 +180,7 @@ export default function PolicyPage() {
       }, 100)
     } catch (error) {
       console.error('Download error:', error)
-      alert('Failed to download policy document')
+      setDownloadError('Failed to download policy document. Please try again.')
       setDownloading(false)
     }
   }
@@ -200,8 +205,8 @@ export default function PolicyPage() {
     )
   }
 
-  const policyNumber = policyData?.policyNo || `POL${paymentData?.orderId?.slice(-8)}`
-  const policyDate = new Date(paymentData?.timestamp)?.toLocaleDateString("en-IN", {
+  const policyNumber = policyData?.policyNo || `POL${paymentData?.razorpay_order_id?.slice(-8)}`
+  const policyDate = new Date(paymentData?.transactionDateTime)?.toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -225,7 +230,10 @@ export default function PolicyPage() {
             <div>
               <h1 className="text-2xl md:text-3xl font-bold">Payment Successful!</h1>
               <p className="text-green-50 mt-1">
-                Your insurance policy has been generated successfully
+                {policyError 
+                  ? "Your payment was successful. Policy document is being processed."
+                  : "Your insurance policy has been generated successfully"
+                }
               </p>
             </div>
           </div>
@@ -263,10 +271,30 @@ export default function PolicyPage() {
                     </div>
                   </div>
                 ) : policyError ? (
-                  <Alert variant="destructive">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>{policyError}</AlertDescription>
-                  </Alert>
+                  <div className="aspect-[8.5/11] rounded-xl border-2 border-destructive/50 bg-destructive/5 flex items-center justify-center p-8">
+                    <div className="text-center max-w-md">
+                      <div className="mx-auto mb-4 p-4 rounded-full bg-destructive/10 w-fit">
+                        <AlertCircle className="size-12 text-destructive" />
+                      </div>
+                      <h3 className="text-lg font-semibold mb-2">Unable to Load Policy Document</h3>
+                      <p className="text-sm text-muted-foreground mb-6">
+                        {policyError}
+                      </p>
+                      <div className="space-y-3">
+                        <Button 
+                          onClick={fetchPolicyDocument}
+                          className="gap-2"
+                          variant="default"
+                        >
+                          <Loader2 className="size-4" />
+                          Retry Loading Policy
+                        </Button>
+                        <p className="text-xs text-muted-foreground">
+                          Your payment was successful. You can retry loading the policy document or contact support.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                 ) : pdfUrl ? (
                   <div className="aspect-[8.5/11] rounded-xl border-2 border-border bg-white dark:bg-muted/20 overflow-hidden">
                     <iframe
@@ -348,7 +376,7 @@ export default function PolicyPage() {
                 <Button
                   size="lg"
                   onClick={handleDownload}
-                  disabled={downloading || loadingPolicy || !policyData}
+                  disabled={downloading || loadingPolicy || !policyData || !!policyError}
                   className="w-full shadow-glow text-base font-bold"
                 >
                   {downloading ? (
@@ -361,6 +389,16 @@ export default function PolicyPage() {
                       <Loader2 className="size-5 mr-2 animate-spin" />
                       Loading Policy...
                     </>
+                  ) : policyError ? (
+                    <>
+                      <AlertCircle className="size-5 mr-2" />
+                      Policy Not Available
+                    </>
+                  ) : downloadError ? (
+                    <>
+                      <AlertCircle className="size-5 mr-2" />
+                      Retry Download
+                    </>
                   ) : (
                     <>
                       <Download className="size-5 mr-2" />
@@ -369,9 +407,23 @@ export default function PolicyPage() {
                   )}
                 </Button>
 
-                <p className="text-xs text-center text-muted-foreground">
-                  Your policy has also been sent to your registered email address
-                </p>
+                {/* Error/Success Messages */}
+                {downloadError ? (
+                  <Alert variant="destructive" className="text-sm">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription className="flex items-center justify-between">
+                      <span>{downloadError}</span>
+                    </AlertDescription>
+                  </Alert>
+                ) : policyError ? (
+                  <p className="text-xs text-center text-muted-foreground">
+                    Please retry loading the policy document to download it
+                  </p>
+                ) : (
+                  <p className="text-xs text-center text-muted-foreground">
+                    Your policy has also been sent to your registered email address
+                  </p>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -389,16 +441,16 @@ export default function PolicyPage() {
               <CardContent className="space-y-3 text-sm">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Order ID</span>
-                  <span className="font-mono font-medium">{paymentData?.orderId}</span>
+                  <span className="font-mono font-medium">{paymentData?.razorpay_order_id}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Payment ID</span>
-                  <span className="font-mono font-medium">{paymentData?.paymentId}</span>
+                  <span className="font-mono font-medium">{paymentData?.razorpay_payment_id}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Date & Time</span>
                   <span className="font-medium">
-                    {new Date(paymentData?.timestamp)?.toLocaleString("en-IN")}
+                    {new Date(paymentData?.transactionDateTime)?.toLocaleString("en-IN")}
                   </span>
                 </div>
                 <div className="flex justify-between items-center pt-2 border-t">

@@ -217,3 +217,163 @@ export function extractUserSelectableCoverages(
   return coverages.filter(c => isUserSelectableCoverage(c.coverageCode))
 }
 
+/**
+ * Generate coverage array with all user-selectable coverages set to true
+ * Used for dynamic-pricing mode initial fetch
+ */
+export function getAllCoveragesEnabled(): Array<{ coverageCode: string; coverageValue: string }> {
+  return USER_SELECTABLE_COVERAGES.map(code => ({
+    coverageCode: code,
+    coverageValue: 'true'
+  }))
+}
+
+/**
+ * Generate coverage array with all user-selectable coverages set to false
+ * Used for manual-fetch mode initial fetch
+ */
+export function getAllCoveragesDisabled(): Array<{ coverageCode: string; coverageValue: string }> {
+  return USER_SELECTABLE_COVERAGES.map(code => ({
+    coverageCode: code,
+    coverageValue: 'false'
+  }))
+}
+
+/**
+ * Calculate dynamic premium with selected coverages
+ * Used for dynamic-pricing mode client-side calculation
+ */
+export interface DynamicPremiumResult {
+  basePremium: number // OD + TP only
+  addonsTotal: number // Sum of selected coverage amounts
+  subtotal: number // basePremium + addonsTotal
+  gst: number // 18% of subtotal
+  total: number // subtotal + gst
+  selectedCoverages: Array<{
+    code: string
+    name: string
+    amount: number
+  }>
+}
+
+export function calculateDynamicPremium(
+  plan: {
+    premiumBreakup?: {
+      basicODPremium?: number
+      basicTPPremium?: number
+      noClaimBonus?: number
+      gst?: number
+      coverages?: Array<{
+        coverageCode: string
+        coverageAmount: number
+        coverageValue: string
+      }>
+    }
+    price?: number
+    insurer?: string
+    insurerCode?: string
+  },
+  selectedCoverageCodes: string[]
+): DynamicPremiumResult {
+  const premiumBreakup = plan.premiumBreakup
+  
+  // Debug logging for troubleshooting
+  const planIdentifier = plan.insurerCode || plan.insurer || 'Unknown'
+  console.log(`🔍 calculateDynamicPremium called for ${planIdentifier}:`, {
+    hasBreakup: !!premiumBreakup,
+    basicODPremium: premiumBreakup?.basicODPremium,
+    basicTPPremium: premiumBreakup?.basicTPPremium,
+    noClaimBonus: premiumBreakup?.noClaimBonus,
+    coveragesCount: premiumBreakup?.coverages?.length || 0,
+    selectedCoverageCodes,
+    fullBreakup: premiumBreakup
+  })
+
+  // Calculate base premium (OD + TP only, without any add-ons)
+  const baseOD = premiumBreakup?.basicODPremium || 0
+  const baseTP = premiumBreakup?.basicTPPremium || 0
+  const ncbDiscount = Math.abs(premiumBreakup?.noClaimBonus || 0)
+  
+  // Base premium after NCB discount
+  const basePremium = baseOD + baseTP - ncbDiscount
+  
+  console.log(`📊 ${planIdentifier} - Base calculation:`, {
+    baseOD,
+    baseTP,
+    ncbDiscount,
+    basePremium
+  })
+
+  // Get all available coverages from API response
+  const availableCoverages = premiumBreakup?.coverages || []
+  
+  if (availableCoverages.length === 0) {
+    console.warn(`⚠️ ${planIdentifier} - No coverages found in premiumBreakup!`)
+  }
+
+  // Filter and sum only the selected coverages
+  const selectedCoverages: Array<{ code: string; name: string; amount: number }> = []
+  let addonsTotal = 0
+
+  selectedCoverageCodes.forEach(code => {
+    const coverage = availableCoverages.find(c => c.coverageCode === code)
+    if (coverage) {
+      const amount = coverage.coverageAmount || 0
+      selectedCoverages.push({
+        code: coverage.coverageCode,
+        name: COVERAGE_INFO[coverage.coverageCode]?.name || coverage.coverageCode,
+        amount
+      })
+      addonsTotal += amount
+      console.log(`  ✅ ${planIdentifier} - Found coverage ${code}: ₹${amount}`)
+    } else {
+      console.log(`  ❌ ${planIdentifier} - Coverage ${code} not found in available coverages`)
+    }
+  })
+
+  // Calculate subtotal (base + selected add-ons)
+  const subtotal = basePremium + addonsTotal
+
+  // Calculate GST (18% of subtotal)
+  const gst = Math.round(subtotal * 0.18)
+
+  // Calculate total
+  const total = subtotal + gst
+  
+  console.log(`💰 ${planIdentifier} - Final calculation:`, {
+    basePremium,
+    addonsTotal,
+    selectedCount: selectedCoverages.length,
+    subtotal,
+    gst,
+    total
+  })
+
+  return {
+    basePremium,
+    addonsTotal,
+    subtotal,
+    gst,
+    total,
+    selectedCoverages
+  }
+}
+
+/**
+ * Get base premium from plan (OD + TP without add-ons)
+ * Used to display the starting price in dynamic mode
+ */
+export function getBasePremium(plan: {
+  premiumBreakup?: {
+    basicODPremium?: number
+    basicTPPremium?: number
+    noClaimBonus?: number
+  }
+}): number {
+  const baseOD = plan.premiumBreakup?.basicODPremium || 0
+  const baseTP = plan.premiumBreakup?.basicTPPremium || 0
+  const ncbDiscount = Math.abs(plan.premiumBreakup?.noClaimBonus || 0)
+  
+  return baseOD + baseTP - ncbDiscount
+}
+

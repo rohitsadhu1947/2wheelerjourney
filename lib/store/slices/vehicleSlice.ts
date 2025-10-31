@@ -156,18 +156,23 @@ export const fetchAllQuotes = createAsyncThunk(
       const planTypes = payload.applicablePlanTypes || ['1OD+1TP', '1OD', '1TP']
       
       // Make parallel API calls for all plan types
-      const quotePromises = planTypes.map(planType =>
-        axios.post('/api/motor/quotes', {
+     
+      const quotePromises = planTypes.map(planType => {
+        // console.log("QUOTE FETCH---->", payload, planType);
+        return axios.post('/api/motor/quotes', {
           ...payload,
           planType,
-        }).then(response => ({
+        })
+        .then(response => ({
           planType,
           data: response.data,
-        })).catch(error => ({
+        }))
+        .catch(error => ({
           planType,
           error: error.response?.data?.message || 'Failed to fetch quotes',
-        }))
-      )
+        }));
+      });
+      
 
       const results = await Promise.all(quotePromises)
       
@@ -290,6 +295,16 @@ const vehicleSlice = createSlice({
     },
     setLeadData: (state, action: PayloadAction<LeadData>) => {
       state.leadData = action.payload
+    },
+    // Update individual quote types for IDV/coverage changes
+    updateComprehensiveQuotes: (state, action: PayloadAction<any>) => {
+      state.quotesData.comprehensive = action.payload
+    },
+    updateOwnDamageQuotes: (state, action: PayloadAction<any>) => {
+      state.quotesData.ownDamage = action.payload
+    },
+    updateThirdPartyQuotes: (state, action: PayloadAction<any>) => {
+      state.quotesData.thirdParty = action.payload
     },
   },
   extraReducers: (builder) => {
@@ -503,6 +518,9 @@ export const {
   clearValidationErrors,
   setNCBPercentage,
   setLeadData,
+  updateComprehensiveQuotes,
+  updateOwnDamageQuotes,
+  updateThirdPartyQuotes,
 } = vehicleSlice.actions
 
 export default vehicleSlice.reducer

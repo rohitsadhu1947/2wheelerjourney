@@ -12,12 +12,17 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { RazorpayPopup } from "@/components/razorpay-popup"
 import { DocumentUploadDialog } from "@/components/document-upload-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
 import { format } from "date-fns"
 import { ADDONS } from "@/components/addons-panel"
 import { DateOfBirthPicker } from "@/components/ui/specialized-date-pickers"
+import { PolicyExpiryDatePicker } from "@/components/ui/policy-expiry-date-picker"
 import { getInsurerFlow, shouldShowCustomerPopup } from "@/lib/constants/insurer-flows"
+import { cn } from "@/lib/utils"
+import { toast } from "sonner"
 
 // Insurer logo mapping - Using CloudFront CDN URLs
 const INSURER_LOGOS: Record<string, string> = {
@@ -124,6 +129,7 @@ export default function ProposalPage() {
         // Try to get vehicle data from vehicle.selected localStorage
         if (vehicleRaw) {
           vehicleData = JSON.parse(vehicleRaw)
+          console.log('📋 Vehicle data loaded:', vehicleData)
         }
         
         // Get insurer code from plan
@@ -150,8 +156,31 @@ export default function ProposalPage() {
         }
         
         // Pre-fill customer name from vehicle data if available
+        // Try multiple paths to get owner/customer name:
+        // 1. From vehicleData.owner (direct field)
+        // 2. From vehicleData.customerDetails.fullName (nested in API response)
+        // 3. From vehicleData._rawData.owner
+        // 4. From vehicleData._rawData.customerDetails.fullName
+        // 5. From vehicleData.apiResponse._rawData.data.customerDetails.fullName
+        const ownerName = vehicleData?.owner || 
+                         vehicleData?.customerDetails?.fullName ||
+                         vehicleData?._rawData?.owner ||
+                         vehicleData?._rawData?.customerDetails?.fullName ||
+                         vehicleData?.apiResponse?._rawData?.data?.customerDetails?.fullName ||
+                         ""
+        
+        console.log('👤 Loading customer name from vehicle data:', {
+          hasVehicleData: !!vehicleData,
+          owner: vehicleData?.owner,
+          customerDetailsFullName: vehicleData?.customerDetails?.fullName,
+          _rawDataOwner: vehicleData?._rawData?.owner,
+          _rawDataCustomerName: vehicleData?._rawData?.customerDetails?.fullName,
+          apiResponseCustomerName: vehicleData?.apiResponse?._rawData?.data?.customerDetails?.fullName,
+          finalOwnerName: ownerName,
+        })
+        
         const initialCustomer: Customer = {
-          fullName: vehicleData?.customerName || vehicleData?.ownerName || "",
+          fullName: ownerName,
           // Leave other fields empty for API integration
         }
         
@@ -160,10 +189,37 @@ export default function ProposalPage() {
         let initialTpPolicy: PolicyDetails = {}
         let initialPolicyType: PreviousPolicyType = "comprehensive"
         
-        if (vehicleData?._rawData?.previousPolicyDetails) {
-          const prevPolicy = vehicleData._rawData.previousPolicyDetails
+        // Try different paths to find previous policy data
+        // Path 1: Direct from vehicle.api.{regNumber} format
+        // Path 2: From vehicleData.apiResponse._rawData.data (vehicle.selected format)
+        // Path 3: From vehicleData._rawData.previousPolicyDetails
+        // Path 4: From vehicleData.rawData.previousPolicyDetails  
+        // Path 5: From vehicleData.previousPolicyDetails
+        const prevPolicyData = vehicleData?.apiResponse?._rawData?.data?.previousPolicyDetails ||
+                              vehicleData?._rawData?.data?.previousPolicyDetails ||
+                              vehicleData?.apiResponse?.results?.[0]?._rawData?.data?.previousPolicyDetails ||
+                              vehicleData?._rawData?.previousPolicyDetails || 
+                              vehicleData?.rawData?.previousPolicyDetails ||
+                              vehicleData?.previousPolicyDetails
+        
+        console.log('🔍 Looking for previous policy data:', {
+          hasVehicleData: !!vehicleData,
+          hasApiResponse: !!vehicleData?.apiResponse,
+          has_rawData_in_apiResponse: !!vehicleData?.apiResponse?._rawData,
+          hasData_in_rawData: !!vehicleData?.apiResponse?._rawData?.data,
+          hasPreviousPolicyInData: !!vehicleData?.apiResponse?._rawData?.data?.previousPolicyDetails,
+          has_rawData: !!vehicleData?._rawData,
+          hasRawData: !!vehicleData?.rawData,
+          hasPreviousPolicy: !!vehicleData?.previousPolicyDetails,
+          prevPolicyData: prevPolicyData,
+        })
+        
+        if (prevPolicyData) {
+          const prevPolicy = prevPolicyData
           
-          // Map insurer code to name
+          console.log('✅ Found previous policy data:', prevPolicy)
+          
+          // Map insurer code to name (expanded list)
           const insurerCodeMap: Record<string, string> = {
             "ICICI_DIGITAL": "ICICI Lombard",
             "ICICI_LOMBARD": "ICICI Lombard",
@@ -173,16 +229,34 @@ export default function ProposalPage() {
             "BAJAJ_ALLIANZ": "Bajaj Allianz",
             "KOTAK": "Kotak General Insurance",
             "TATA_AIG": "Tata AIG",
+            "RELIANCE": "Reliance General Insurance",
+            "RELIANCE_GENERAL": "Reliance General Insurance",
+            "ORIENTAL": "Oriental Insurance",
+            "NATIONAL": "National Insurance",
+            "UNITED_INDIA": "United India Insurance",
+            "NEW_INDIA": "New India Assurance",
+            "ROYAL_SUNDARAM": "Royal Sundaram",
+            "FUTURE_GENERALI": "Future Generali",
+            "UNIVERSAL_SOMPO": "Universal Sompo",
+            "SHRIRAM": "Shriram General Insurance",
+            "LIBERTY": "Liberty General Insurance",
+            "MAGMA_HDI": "Magma HDI",
+            "IFFCO_TOKIO": "IFFCO Tokio",
+            "CHOLAMANDALAM": "Cholamandalam MS",
+            "SBI": "SBI General Insurance",
           }
           
-          const insurerName = insurerCodeMap[prevPolicy.insurerCode || prevPolicy.prevInsurerCode] || prevPolicy.insurerCode || prevPolicy.prevInsurerCode || ""
+          const insurerName = insurerCodeMap[prevPolicy.insurerCode || prevPolicy.prevInsurerCode] || 
+                             prevPolicy.insurerCode || 
+                             prevPolicy.prevInsurerCode || ""
           const policyNumber = prevPolicy.policyNumber || ""
           
-          // Determine policy type from planType
-          const planType = prevPolicy.planType || ""
-          if (planType.includes("1TP") || planType.includes("TP")) {
+          // Determine policy type from recommendedPlanType or planType
+          const recommendedPlanType = prevPolicy.recommendedPlanType?.internalName || prevPolicy.planType || ""
+          
+          if (recommendedPlanType === "1TP" || recommendedPlanType.includes("TP")) {
             initialPolicyType = "third-party"
-          } else {
+          } else if (recommendedPlanType === "1OD+1TP" || recommendedPlanType.includes("1OD")) {
             initialPolicyType = "comprehensive"
           }
           
@@ -202,33 +276,70 @@ export default function ProposalPage() {
             }
           }
           
-          const odExpiryDate = formatDateForInput(prevPolicy.odExpiryDate || prevPolicy.validTill || "")
-          const tpExpiryDate = formatDateForInput(prevPolicy.tpExpiryDate || prevPolicy.validTill || "")
+          // Use validTill as fallback for both OD and TP expiry dates
+          const odExpiryDate = formatDateForInput(
+            prevPolicy.odExpiryDate || prevPolicy.validTill || ""
+          )
+          const tpExpiryDate = formatDateForInput(
+            prevPolicy.tpExpiryDate || prevPolicy.validTill || ""
+          )
           
-          // Use same details for both OD and TP
+          // For OD policy details
           initialOdPolicy = {
             insurer: insurerName,
             expiryDate: odExpiryDate,
             policyNumber: policyNumber,
           }
           
+          // For TP policy details
+          // Check if there's separate TP insurer/policy
+          const tpInsurerCode = prevPolicy.currentTPInsurerCode || prevPolicy.insurerCode
+          const tpInsurerName = insurerCodeMap[tpInsurerCode] || tpInsurerCode || insurerName
+          const tpPolicyNumber = prevPolicy.currentTPPolicyNumber || policyNumber
+          
           initialTpPolicy = {
-            insurer: insurerName,
+            insurer: tpInsurerName,
             expiryDate: tpExpiryDate,
-            policyNumber: policyNumber,
+            policyNumber: tpPolicyNumber,
           }
+          
+          console.log('✅ Pre-filled Previous Policy Details:', {
+            policyType: initialPolicyType,
+            odPolicy: initialOdPolicy,
+            tpPolicy: initialTpPolicy,
+            recommendedPlanType: recommendedPlanType,
+            suggestedNCB: prevPolicy.suggestedNoClaimBonus?.displayName,
+          })
+        } else {
+          console.warn('⚠️ No previous policy data found in vehicle lookup')
         }
         
         setData(parsed)
         setCustomer({ ...initialCustomer, ...(parsed.customer || {}) })
         setVehicle(parsed.vehicle || { regNumber: "" })
-        setPolicyType(parsed.previousPolicy?.policyType || initialPolicyType)
-        setOdPolicy({ ...initialOdPolicy, ...(parsed.previousPolicy?.odPolicy || {}) })
-        setTpPolicy({ ...initialTpPolicy, ...(parsed.previousPolicy?.tpPolicy || {}) })
+        
+        // Only use parsed.previousPolicy if it exists AND has data, otherwise use initial values
+        const hasParsedPreviousPolicy = parsed.previousPolicy && 
+          (parsed.previousPolicy.policyType || 
+           parsed.previousPolicy.odPolicy?.insurer || 
+           parsed.previousPolicy.tpPolicy?.insurer)
+        
+        if (hasParsedPreviousPolicy && parsed.previousPolicy) {
+          console.log('📝 Using previous policy from selectedCheckout')
+          setPolicyType(parsed.previousPolicy.policyType || initialPolicyType)
+          setOdPolicy({ ...initialOdPolicy, ...(parsed.previousPolicy.odPolicy || {}) })
+          setTpPolicy({ ...initialTpPolicy, ...(parsed.previousPolicy.tpPolicy || {}) })
+        } else {
+          console.log('📝 Using previous policy from vehicle lookup API')
+          setPolicyType(initialPolicyType)
+          setOdPolicy(initialOdPolicy)
+          setTpPolicy(initialTpPolicy)
+        }
       } else {
         router.push("/plans")
       }
-    } catch {
+    } catch (error) {
+      console.error('❌ Error loading proposal data:', error)
       router.push("/plans")
     }
   }, [router])
@@ -505,7 +616,8 @@ export default function ProposalPage() {
       
     } catch (error: any) {
       console.error('❌ CKYC verification error:', error)
-      alert(error.message || "Failed to verify customer details. Please try again.")
+      setStep("complete")
+      // alert(error.message || "Failed to verify customer details. Please try again.")
     } finally {
       setIsLoadingCustomer(false)
     }
@@ -589,8 +701,19 @@ export default function ProposalPage() {
     console.log('💳 ICICI Payment Success:', paymentData)
     setPaymentTransactionId(paymentData.razorpay_payment_id)
     
-    // Submit proposal with payment transaction ID
-    await submitProposal(paymentData.razorpay_payment_id)
+    // ✅ Show loader while submitting proposal
+    setIsSubmittingProposal(true)
+    setShowRazorpay(false) // Close payment popup
+    
+    try {
+      // Submit proposal with payment transaction ID
+      await submitProposal(paymentData.razorpay_payment_id)
+      // Loader will be dismissed when navigating to policy page
+    } catch (error: any) {
+      console.error('❌ ICICI proposal submission failed:', error)
+      toast.error(error.message || 'Failed to submit proposal. Please try again.')
+      setIsSubmittingProposal(false)
+    }
   }
 
   // Digit Flow: Submit Proposal First (without payment)
@@ -598,14 +721,25 @@ export default function ProposalPage() {
     setIsSubmittingProposal(true)
     
     try {
-      await submitProposal(null) // No payment ID yet for Digit
+      const proposalResult = await submitProposal(null) // No payment ID yet for Digit
+      
+      // ✅ Check proposal API response status
+      if (proposalResult?._rawData?.status === 'FAIL') {
+        // Proposal API failed - stop flow and show error
+        console.error('❌ Proposal API failed:', proposalResult._rawData)
+        toast.error(proposalResult._rawData?.error?.message || 'Proposal submission failed. Please try again.')
+        setIsSubmittingProposal(false)
+        return
+      }
+      
+      console.log('✅ Proposal submitted successfully, proceeding to CKYC...')
       setProposalSubmitted(true)
       
       // Now call CKYC STP
       await handleDigitCKYCVerification()
     } catch (error: any) {
       console.error('❌ Digit proposal submission failed:', error)
-      alert(error.message || 'Failed to submit proposal. Please try again.')
+      toast.error(error.message || 'Failed to submit proposal. Please try again.')
       setIsSubmittingProposal(false)
     }
   }
@@ -642,7 +776,7 @@ export default function ProposalPage() {
     }
 
     if (!clientLeadId || !quoteId) {
-      alert('Missing lead or quote information. Please try again.')
+      toast.error('Missing lead or quote information. Please try again.')
       setIsSubmittingProposal(false)
       return
     }
@@ -682,24 +816,34 @@ export default function ProposalPage() {
 
       const result = await response.json()
 
+      // ✅ Check CKYC API response status
+      if (result?._rawData?.status === 'FAIL') {
+        // CKYC API failed - stop flow and show error
+        console.error('❌ CKYC API failed:', result._rawData)
+        const errorMessage = result._rawData?.error?.message || 'CKYC verification failed. Please try again.'
+        toast.error(errorMessage)
+        setIsSubmittingProposal(false)
+        return
+      }
+
+      // ✅ CKYC success - show document upload dialog
       if (!response.ok || !result.success) {
-        // CKYC STP failed - show document upload dialog
+        // CKYC STP failed (but not error status) - show document upload dialog
         console.log('⚠️ CKYC STP failed, showing document upload...')
         setIsSubmittingProposal(false)
         setShowDocumentUpload(true)
         return
       }
 
-      console.log('✅ CKYC STP successful')
+      console.log('✅ CKYC STP successful, showing document upload dialog...')
       setIsSubmittingProposal(false)
       
-      // CKYC successful - show Razorpay
-      setShowRazorpay(true)
+      // ✅ CKYC successful - show NSTP document upload dialog (as per requirement)
+      setShowDocumentUpload(true)
     } catch (error: any) {
       console.error('❌ CKYC verification error:', error)
-      // On error, show document upload
+      toast.error(error.message || 'CKYC verification failed. Please try again.')
       setIsSubmittingProposal(false)
-      setShowDocumentUpload(true)
     }
   }
 
@@ -803,8 +947,8 @@ export default function ProposalPage() {
   }
 
   // Submit Proposal API
-  async function submitProposal(transactionId: string | null) {
-    if (!data?.plan) return
+  async function submitProposal(transactionId: string | null): Promise<any> {
+    if (!data?.plan) return null
 
     const planData = data.plan
     
@@ -1035,10 +1179,13 @@ export default function ProposalPage() {
       console.error('Failed to store policy download details:', e)
     }
 
-    // For ICICI, navigate to checkout after proposal submission
-    // if (insurerCode === 'ICICI_DIGITAL') {
+    // For ICICI, navigate to policy page after proposal submission
+    if (insurerCode === 'ICICI_DIGITAL') {
       router.push('/policy')
-    // }
+    }
+    
+    // ✅ Return the result for DIGIT flow to check status
+    return result
   }
 
   // Map Transaction to Policy (Digit only)
@@ -1111,11 +1258,11 @@ export default function ProposalPage() {
 
       console.log('✅ Transaction mapped successfully')
 
-      // Navigate to checkout
-      router.push('/checkout')
+      // ✅ Navigate to policy page after successful payment
+      router.push('/policy')
     } catch (error: any) {
       console.error('❌ Map transaction error:', error)
-      alert(error.message || 'Failed to complete payment mapping. Please contact support.')
+      toast.error(error.message || 'Failed to complete payment mapping. Please contact support.')
     }
   }
 
@@ -1125,6 +1272,26 @@ export default function ProposalPage() {
     razorpay_order_id: string
     razorpay_signature: string
   }) {
+    // Store payment data with vehicle registration number as key
+    const vehicleRegNumber = vehicle.regNumber || 'unknown'
+    const amount = data?.plan?.price || 0
+    
+    const paymentDataToStore = {
+      razorpay_payment_id: paymentData.razorpay_payment_id,
+      razorpay_order_id: paymentData.razorpay_order_id,
+      razorpay_signature: paymentData.razorpay_signature,
+      amount: amount,
+      transactionDateTime: new Date().toISOString(),
+      vehicleRegNumber: vehicleRegNumber,
+    }
+    
+    try {
+      localStorage.setItem(`paymentData.${vehicleRegNumber}`, JSON.stringify(paymentDataToStore))
+      console.log('✅ Payment data stored in localStorage:', paymentDataToStore)
+    } catch (error) {
+      console.error('❌ Failed to store payment data:', error)
+    }
+    
     const insurerFlow = getInsurerFlow(insurerCode)
     
     if (insurerFlow?.flowType === 'ICICI_FLOW') {
@@ -1312,16 +1479,57 @@ export default function ProposalPage() {
 
               <div className="grid md:grid-cols-2 gap-4">
                 <Field label="Full Name" required>
-                  <Input value={customer.fullName || ""} disabled />
+                  {shouldShowCustomerPopup(insurerCode) ? (
+                    <Input value={customer.fullName || ""} disabled />
+                  ) : (
+                    <Input 
+                      value={customer.fullName || ""} 
+                      onChange={(e) => setCustomer({ ...customer, fullName: e.target.value })}
+                      placeholder="Enter full name"
+                    />
+                  )}
                 </Field>
                 <Field label="Date of Birth" required>
-                  <Input type="date" value={customer.dateOfBirth || ""} disabled />
+                  {shouldShowCustomerPopup(insurerCode) ? (
+                    <Input type="date" value={customer.dateOfBirth || ""} disabled />
+                  ) : (
+                    <DateOfBirthPicker
+                      value={customer.dateOfBirth || ""}
+                      onChange={(date) => setCustomer({ ...customer, dateOfBirth: date })}
+                      placeholder="DD/MM/YYYY"
+                    />
+                  )}
                 </Field>
                 <Field label="ID Type" required>
-                  <Input value={customer.idType?.toUpperCase().replace("-", " ") || ""} disabled />
+                  {shouldShowCustomerPopup(insurerCode) ? (
+                    <Input value={customer.idType?.toUpperCase().replace("-", " ") || ""} disabled />
+                  ) : (
+                    <Select 
+                      value={customer.idType || ""} 
+                      onValueChange={(value: IDType) => setCustomer({ ...customer, idType: value })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select ID type" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="pan">PAN</SelectItem>
+                        <SelectItem value="aadhaar">Aadhaar</SelectItem>
+                        <SelectItem value="passport">Passport</SelectItem>
+                        <SelectItem value="voter-id">Voter ID</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  )}
                 </Field>
                 <Field label="ID Number" required>
-                  <Input value={customer.idNumber || ""} disabled />
+                  {shouldShowCustomerPopup(insurerCode) ? (
+                    <Input value={customer.idNumber || ""} disabled />
+                  ) : (
+                    <Input 
+                      value={customer.idNumber || ""} 
+                      onChange={(e) => setCustomer({ ...customer, idNumber: e.target.value.toUpperCase() })}
+                      placeholder="Enter ID number"
+                    />
+                  )}
                 </Field>
                 <Field label="Email" required>
                   <Input
@@ -1501,27 +1709,20 @@ export default function ProposalPage() {
                 </div>
               </div>
 
-              <div className="mb-4 flex gap-3">
-                <label className="inline-flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="policyType"
-                    checked={policyType === "comprehensive"}
-                    onChange={() => setPolicyType("comprehensive")}
-                    className="w-4 h-4"
-                  />
-                  <span className="text-sm">Comprehensive</span>
-                </label>
-                <label className="inline-flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="policyType"
-                    checked={policyType === "third-party"}
-                    onChange={() => setPolicyType("third-party")}
-                    className="w-4 h-4"
-                  />
-                  <span className="text-sm">Third-Party</span>
-                </label>
+              <div className="mb-6">
+                <Label className="text-sm font-medium mb-3 block">Policy Type</Label>
+                <RadioGroup value={policyType} onValueChange={(value) => setPolicyType(value as PreviousPolicyType)}>
+                  <div className="flex gap-4">
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="comprehensive" id="comprehensive" />
+                      <Label htmlFor="comprehensive" className="font-normal cursor-pointer">Comprehensive</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="third-party" id="third-party" />
+                      <Label htmlFor="third-party" className="font-normal cursor-pointer">Third-Party</Label>
+                    </div>
+                  </div>
+                </RadioGroup>
               </div>
               
               {policyType === "comprehensive" && (
@@ -1535,10 +1736,11 @@ export default function ProposalPage() {
                       />
                     </Field>
                     <Field label="Expiry Date">
-                      <Input
-                        type="date"
+                      <PolicyExpiryDatePicker
                         value={odPolicy.expiryDate || ""}
-                        onChange={(e) => setOdPolicy({ ...odPolicy, expiryDate: e.target.value })}
+                        onChange={(date) => setOdPolicy({ ...odPolicy, expiryDate: date })}
+                        registrationDate={vehicle.year ? `${vehicle.year}-01-01` : undefined}
+                        placeholder="DD/MM/YYYY"
                       />
                     </Field>
                     <Field label="Policy Number">
@@ -1557,10 +1759,11 @@ export default function ProposalPage() {
                       />
                     </Field>
                     <Field label="Expiry Date">
-                      <Input
-                        type="date"
+                      <PolicyExpiryDatePicker
                         value={tpPolicy.expiryDate || ""}
-                        onChange={(e) => setTpPolicy({ ...tpPolicy, expiryDate: e.target.value })}
+                        onChange={(date) => setTpPolicy({ ...tpPolicy, expiryDate: date })}
+                        registrationDate={vehicle.year ? `${vehicle.year}-01-01` : undefined}
+                        placeholder="DD/MM/YYYY"
                       />
                     </Field>
                     <Field label="Policy Number">
@@ -1582,10 +1785,11 @@ export default function ProposalPage() {
                     />
                   </Field>
                   <Field label="Expiry Date">
-                    <Input
-                      type="date"
+                    <PolicyExpiryDatePicker
                       value={tpPolicy.expiryDate || ""}
-                      onChange={(e) => setTpPolicy({ ...tpPolicy, expiryDate: e.target.value })}
+                      onChange={(date) => setTpPolicy({ ...tpPolicy, expiryDate: date })}
+                      registrationDate={vehicle.year ? `${vehicle.year}-01-01` : undefined}
+                      placeholder="DD/MM/YYYY"
                     />
                   </Field>
                   <Field label="Policy Number">
